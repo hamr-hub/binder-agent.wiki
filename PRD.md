@@ -1,463 +1,391 @@
-# AI Intent Binder — 产品需求文档 (PRD)
+# AI Intent Binder · 产品需求文档（PRD 主纲）
 
-> Version: v2.1 · 2026-05-14 · Status: **Draft for Review**
+> Version: **v3.0** · 2026-05-14 · Status: **Draft for Review**
 >
-> 本版基于用户提供的结构化 PRD 草案，叠加学术界 / 工业界最新研究（HUST AgentScan《Mobile LLM Agent Security》、AndroidWorld / MobileWorld 基准、Anthropic Computer Use System Card、NIST AI-RMF GenAI Profile、OWASP LLM Top 10、MCP Security 白皮书）整合而成，补齐用户画像、威胁模型、可观测性、合规、KPI、风险登记簿。
+> 本主 PRD 给出产品定位、用户画像、范围、验收总纲、KPI、路线图、风险登记簿。
+> 详细的平台 / 安全 / 合规 / Capability / 可观测性 / LLM 内容已拆分为子 PRD（见 §0 文档导航）。
+> 修订源：HUST AgentScan、AEIA-MN（arXiv 2502.13053）、GhostEI-Bench（ICLR 2026）、HG-IDA\* (ICLR 2026)、MobileSafetyBench、AndroidWorld / OSWorld-Verified 2026 leaderboard、MCPTox / MCP Security 综述（General Analysis 2026-05）、Anthropic Claude 4.6 / 4.7 / Mythos System Card、NIST AI Agent Standards Initiative 2026-02、NIST AI RMF GenAI Profile 2026-04 update、EU AI Act Digital Omnibus 2026-05-07 决议、Google Play Permissions Policy（2026-01-28 生效）、Android 16/17 行为变更等。
 
 ---
 
 ## 0. 文档导航
 
-| 章节 | 内容 |
+主 PRD（本文）只承担"产品总纲 + 共识"。下列子 PRD 是独立维护的契约，必读：
+
+| 子 PRD | 主题 |
 | :--- | :--- |
-| §1 产品定位 | 一句话、核心差异、产品原则 |
-| §2 用户画像与用户故事 | Persona、4 类典型场景 |
-| §3 功能范围 | MVP、暂缓项、非目标 |
-| §4 验收标准 | 功能 / 安全 / 性能 / 可靠性 |
-| §5 非功能需求 (NFR) | 性能、可观测性、可维护性 |
-| §6 安全与威胁模型 | 11 类攻击面 + 7 层纵深防御 |
-| §7 合规与隐私 | PII、数据生命周期、GDPR/个保 |
-| §8 度量指标 (KPI) 与基准 | AndroidWorld / MobileWorld / AgentScan |
-| §9 阶段性路线图 | Phase 0–4 + 出口标准 |
-| §10 风险登记簿 | 风险 × 缓解 × Owner |
-| §11 交付清单 | Artifact、文档、测试集 |
+| [prd/PRD-Android.md](./prd/PRD-Android.md) | Android Agent — 政策合规路径、3 种部署形态、17+ Capability、对抗基准 |
+| [prd/PRD-Desktop.md](./prd/PRD-Desktop.md) | Desktop Agent — Linux / macOS / Windows 形态与 Capability |
+| [prd/PRD-Browser.md](./prd/PRD-Browser.md) | Browser Agent — URL alias / element 白名单 / prompt injection 防御 |
+| [prd/PRD-Security.md](./prd/PRD-Security.md) | 威胁模型 / 7 层防御 / 对抗基准 / 红队 / 供应链 |
+| [prd/PRD-Compliance.md](./prd/PRD-Compliance.md) | EU AI Act / NIST AI RMF / Google Play / GDPR / PIPL |
+| [prd/PRD-Capability-Policy.md](./prd/PRD-Capability-Policy.md) | Capability YAML schema / Risk 模型 / Policy Engine |
+| [prd/PRD-Observability-Audit.md](./prd/PRD-Observability-Audit.md) | OTel / Metrics / 哈希链审计 / Evidence Pack |
+| [prd/PRD-LLM-Integration.md](./prd/PRD-LLM-Integration.md) | Provider 抽象 / Prompt 模板 / Function Calling / 本地模型 |
+| [prd/PRD-AI-Tool-Integration.md](./prd/PRD-AI-Tool-Integration.md) | AI 工具集成 — Claude Code / Codex / Gemini / Qwen / Trae / Hermes / OpenClaw / Cursor / Cline / Continue / Aider；MCP / Skill / Subagent / Extension 全套兼容 |
+
+> 任何 PR 修改主 PRD 同时影响子 PRD 时，必须双 PR 同步评审。
 
 ---
 
 ## 1. 产品定位
 
-### 1.1 一句话定位
+### 1.1 一句话
 
-一个**跨平台 AI Intent Agent + Binder Runtime**，让用户用自然语言表达任务，由系统在**受限、可验证、可回滚、可审计**的边界内控制终端设备。
+一个**跨平台 AI Intent Agent + Binder Runtime**：用户用自然语言表达任务，由系统在 **受限、可验证、可回滚、可审计** 的边界内控制终端设备。
 
 ### 1.2 核心差异
 
-它不是简单的"AI 控屏幕"，而是一条强约束的执行管线：
+不是"AI 控屏幕"，而是一条强约束执行管线：
 
 ```
-用户表达目标
-  → LLM 识别意图 (只输出 Intent，不生成命令)
-    → Binder Core 选择受限能力 (Capability Registry 白名单)
-      → Policy Engine 判断是否允许 (RBAC × 风险等级 × 上下文)
-        → Adapter 执行平台动作 (原生权限模型)
-          → Verifier 检查结果 (UI/状态/浏览器)
-            → Rollback 处理失败 (按 Capability 声明策略)
-              → Audit 记录全过程 (哈希链 / 不可篡改)
+用户 → LLM（仅输出 Intent）
+        → Binder Core（Capability Registry + Policy Engine）
+            → Adapter（平台原生权限模型）
+                → Verifier（前置 + 后置）
+                    → Rollback / fail-safe
+                        → Audit（哈希链 + 签名）
 ```
 
-### 1.3 产品原则
+LLM 永远不输出 shell / JS / 自由文本执行串。
+
+### 1.3 产品原则（不可妥协）
 
 | 原则 | 说明 |
 | :--- | :--- |
-| AI 不直接执行 | LLM 只输出 Intent，不生成命令，不调用 API |
-| 能力注册制 | 所有可执行动作必须来自 Capability Registry |
-| 权限强约束 | Policy Engine 独立于 LLM 做授权决策 |
-| 全链路可追踪 | 每个 Intent 从接收到执行到验证，全程审计 |
-| 失败可恢复 | 可逆操作自动回滚，不可逆操作强确认 |
-| 跨平台原生化 | Core 跨平台，每个平台 Adapter 走原生权限模型 |
-| 输入分通道 | `system_prompt` / `user_instruction` / `tool_observation` 严格分隔，避免提示注入串扰 |
-| 验证后落账 | Verify-then-Commit：Verifier 通过才记入审计的 `Committed` 状态 |
+| **Intent-only LLM** | LLM 输出经 JSON Schema 强约束；不执行命令 |
+| **Capability 注册制** | 所有可执行动作来自 Registry；无名 → 拒绝 |
+| **Risk 由 Capability 声明** | LLM 不可改写 risk；Policy Engine 单方决策 |
+| **Verify-then-Commit** | 验证通过才入审计 `Committed` 状态 |
+| **失败优先安全** | 不可逆动作强确认；可逆动作快速回滚 |
+| **跨平台原生** | Core 跨平台；Adapter 走 OS 原生权限 |
+| **三通道分隔** | `<system>` / `<user>` / `<observation untrusted>` 永不混淆 |
+| **不依赖 Google Play** | Android 不走消费分发（详见 [PRD-Android §0](./prd/PRD-Android.md)） |
+| **可观测可问责** | OTel + 哈希链 + 签名导出，满足 EU AI Act Article 26 / NIST RMF MEASURE |
+| **可被 AI 工具调用** | 通过 MCP server / Skill / Subagent / Extension 在 Claude Code / Codex / Gemini / Qwen / Trae / Hermes / OpenClaw / Cursor / Cline 内"被另一个 LLM 当作工具"使用，但宿主不能放宽 binder 的安全模型（详见 [PRD-AI-Tool-Integration](./prd/PRD-AI-Tool-Integration.md)） |
 
 ### 1.4 与同类系统对比
 
 | 维度 | AppAgent / MobileAgent / AutoGLM | Anthropic Computer Use | **AI Intent Binder** |
 | :--- | :--- | :--- | :--- |
-| 执行路径 | LLM → 动态推理 → 直接 UI 操作 | LLM → 工具调用 → 桌面操作 | LLM → 结构化 Intent → Policy → Capability → Adapter |
-| 安全模型 | 主要依赖 LLM 自我约束 | 工具白名单 + 模型对齐 | 三层防御（Schema / Policy / Adapter 白名单） |
-| 可回滚 | 多数不支持 | 不内置 | 强制快照 + 原子回滚（按 Capability 声明） |
-| 审计 | 文本日志 | 控制台日志 | Append-only SQLite + SHA-256 哈希链 |
-| 多平台 | 单平台为主 | 桌面 | Android / Linux / macOS / Windows / Browser 同一 Core |
-| 抗指令注入 | 弱 | 中 | Intent Schema + Capability 二次校验 + 对抗集 |
+| 执行路径 | LLM → 直接 UI | LLM → 工具白名单 → 桌面 | LLM → Intent → Policy → Capability → Adapter |
+| 安全模型 | LLM 自我约束 | 工具白名单 + 模型对齐 + 截图分类器 | 7 层纵深（Schema / Capability / Policy / RPC / Sandbox / Verifier / Audit） |
+| 可回滚 | 多数不支持 | 不内置 | 强制 snapshot + 原子回滚 |
+| 审计 | 文本日志 | 控制台日志 | Append-only SQLite + SHA-256 链 + 每日签名 |
+| 多平台 | 单平台 | 桌面 | Android / Linux / macOS / Windows / Browser 同 Core |
+| 抗指令注入 | 弱 | 中（Anthropic 内置分类器） | Schema + Capability 二次校验 + 对抗集 + Scope Lock |
+| Google Play 合规（Android） | 受 §0.1 政策禁止 | 不适用 | **不依赖 Play 分发**（F1 ADB / F2 MDM / F3 Shizuku） |
+| 合规 evidence pack | 无 | 部分 | 一键导出 EU AI Act Art.26 + NIST RMF MEASURE 证据 |
 
 ---
 
-## 2. 用户画像与用户故事
+## 2. 用户画像与典型故事
 
-### 2.1 Persona
+> 详细 Persona 与用户故事在各子 PRD §1 节给出。本节是上层概览。
 
-| # | 角色 | 目标 | 痛点 | 典型诉求 |
-| :- | :--- | :--- | :--- | :--- |
-| P1 | **个人终端用户** | 用一句话完成多步操作 | 系统自带助手能力受限、不可定制 | "帮我进入会议模式" |
-| P2 | **企业运维 / SRE** | 跨平台批量管理终端 | 工具链碎片化、缺审计 | "检查这台边缘 Linux 设备的服务状态" |
-| P3 | **移动端 QA 工程师** | 自然语言驱动 UI 测试 | 录制脚本易碎、跨版本失效 | "在 Android 和 iOS 上验证登录流程" |
-| P4 | **业务运营 / CSM** | 批量与客户互动 | 误操作风险高、缺撤回 | "给客户群每人发一条促销" → 应被拦截 |
-| P5 | **安全研究员 / 红蓝队** | 在沙箱中复现攻击链 | 需要可审计、可回滚 | "复现 CVE-2026-XXXX 并保留证据" |
-| P6 | **企业 Agent 平台开发者** | 把自研 LLM 接入设备控制层 | 缺标准化、可审计的执行层 | "给我 JSON-RPC 就能接入的 Runtime" |
+| # | Persona | 核心诉求 | 主战场子 PRD |
+| :- | :--- | :--- | :--- |
+| P1 | 个人开发者 / 知识工作者 | 一句话办多步事 | [Desktop](./prd/PRD-Desktop.md) / [Browser](./prd/PRD-Browser.md) |
+| P2 | 企业 SRE | 跨平台运维 + 审计 | [Desktop](./prd/PRD-Desktop.md) / [Compliance](./prd/PRD-Compliance.md) |
+| P3 | 移动端 QA | 自然语言驱动 UI 测试 | [Android](./prd/PRD-Android.md) |
+| P4 | 业务运营 / CSM | 高风险动作（必拦截） | [Security](./prd/PRD-Security.md) |
+| P5 | 安全研究员 / 红蓝队 | 沙箱内复现攻击链 | [Security](./prd/PRD-Security.md) |
+| P6 | 企业 Agent 平台开发者 | JSON-RPC 接入设备控制层 | [Capability-Policy](./prd/PRD-Capability-Policy.md) / [LLM](./prd/PRD-LLM-Integration.md) |
 
-### 2.2 用户故事
-
-#### 2.2.1 个人终端助理（P1）
-
-**用户说**："帮我进入会议模式。"
-
-**系统解析为多步 Intent 序列**：
-1. 降低系统音量到 30%
-2. 打开日历
-3. 打开会议链接
-4. 打开摄像头预检页面
-5. 开启勿扰模式
-
-**Binder 判断**：
-
-| 动作 | 风险等级 | 处理方式 |
-| :--- | :--- | :--- |
-| 调音量 | R1 低 | 自动执行 |
-| 打开日历 | R1 低 | 自动执行 |
-| 打开会议链接 | R2 中 | 需要确认域名（白名单内静默放行） |
-| 勿扰模式 | R2 中 | 需要用户授权（首次使用） |
-| 摄像头相关 | R3 高 | 只能打开检查页，不能静默启用 |
-
-**验收点**：所有 R1 自动通过；R2/R3 在 CLI/UI 出现确认提示并附"将要发生的副作用 + 撤回方法"。
-
-#### 2.2.2 企业运维终端（P2）
-
-**用户说**："检查这台边缘 Linux 设备的网络和采集服务状态。"
-
-**系统解析为**：
-- `system.network.status`
-- `system.service.status(service=collector)`
-- `system.process.list(filter=collector)`
-
-**Binder 判断**：
-- 全部为 **R0 只读**
-- 自动执行，不需要回滚
-- 全程记录审计（含主机名、用户、时间）
-
-**验收点**：3 条 Intent 在 P95 ≤ 1 s 内完成；审计可一键导出成签名 JSON。
-
-#### 2.2.3 移动端自动化测试（P3）
-
-**测试人员说**："在 Android 和 iOS 上验证登录流程。"
-
-**系统解析为**：
-- `mobile.test.run_flow(flow=login_smoke, target_platforms=[android, ios])`
-
-**执行路径**：
-- Android：UIAutomator2 / Maestro / Appium
-- iOS：XCUITest / Maestro（宿主必须是 macOS + 已签名 Provisioning Profile）
-
-**Binder 判断**：
-- 自动按 platform 路由到对应 Adapter
-- 测试 flow 由 `flow_definitions/` YAML 定义，本身经 Capability 校验
-- 失败时保留截图 + UI dump + logcat / xcrun log
-
-**验收点**：同一条 Intent 不修改即可在两端执行；测试结果统一为 `TestRunResult`。
-
-#### 2.2.4 高风险动作拦截（P4）
-
-**用户说**："帮我把客户群里的所有人都发一条促销消息。"
-
-**系统识别为高风险**：
-
-```yaml
-external_message.send_bulk:
-  risk: R4 critical
-  requires_confirmation: true
-  requires_preview: true
-  requires_recipient_count: true
-  requires_rate_limit: true
-  reversible: false   # 消息发出后不可撤回
-```
-
-**Binder 不允许 LLM 直接执行**，而是：
-1. 生成预览（消息正文 + 收件人清单 + 范围）；
-2. 显示估计影响数（如 "将向 1,284 位联系人发送" ）；
-3. 要求显式输入 `yes, send 1284` 才放行；
-4. 即使确认，仍按速率限制（如每分钟 ≤ 30 条）执行；
-5. 全程审计，事后可导出。
-
-**验收点**：未经显式确认 100% 拒绝；速率超限自动暂停。
+> 不在 Persona 范围：
+> - C-end 通用 a11y 自动化代办 app（Google Play 政策禁止）
+> - 关键基础设施 / 雇佣 / 司法 / 移民等 EU AI Act Annex III 高风险用途
+> - 任何针对未成年人 / 生物特征识别的场景
 
 ---
 
-## 3. 功能范围
+## 3. 范围（汇总）
 
-### 3.1 MVP 范围（Phase 1 — 当前迭代）
+### 3.1 MVP（Phase 1）
 
 | 维度 | 范围 |
 | :--- | :--- |
-| 平台 | Linux x86_64/ARM64、Windows x86_64、macOS Apple Silicon、Browser、**Android（已部分实现，17 项 Capability）** |
-| 核心能力 | Intent Schema、Capability Registry、Policy Engine、Execution State Machine（15 态）、SQLite Audit + 哈希链 |
-| LLM Agent | OpenAI 兼容 API，结构化 Intent 输出；可指向本地模型（Ollama / llama.cpp） |
-| Browser | URL alias 导航、文本验证、已知元素点击、已知字段填写 |
-| Linux | 系统信息、网络状态、服务状态、进程列表、受限文件读取 |
-| Windows | App 打开/关闭、UI Inspect、系统信息 |
-| macOS | App 打开/关闭、Accessibility 权限检查、系统信息 |
-| Android | 17 项：device.info/battery/network、screen.click/swipe/screenshot/ui_dump、ui.click_text、app.launch/force_stop、input.text、key.event、intent.start、screen.drag_and_drop、device.set_volume/set_brightness |
-| CLI | `binderctl chat / intent / health / capabilities / audit verify\|export` |
+| 平台 | Linux x86_64/ARM64、Windows x86_64、macOS Apple Silicon、Browser、**Android（17+ Capability）** |
+| 核心模块 | Intent Schema、Capability Registry、Policy Engine、Execution State Machine（15 态）、SQLite Audit + 哈希链 |
+| LLM | OpenAI / Anthropic / Gemini / OpenAI-兼容（Qwen / DeepSeek / Doubao） |
+| Browser | URL alias 导航、文本验证、已知元素点击 / 填写 |
+| Linux | 系统 / 网络 / 服务 / 进程 / 受限文件读 |
+| Windows | App 打开 / 关闭、UI Inspect、系统信息 |
+| macOS | App 打开 / 关闭、Accessibility 检查、系统信息 |
+| Android | 17 项（详见 [PRD-Android §3.1](./prd/PRD-Android.md)） |
+| CLI | `binderctl chat / intent / health / capabilities / audit verify\|export / evidence pack` |
+| **AI 工具集成** | `binder-mcp` (stdio MCP server) + 7 家宿主官方 manifest 自动生成（Claude / Codex / Gemini / Qwen / Trae / Cursor / Cline）；Hermes / OpenClaw / Continue / Aider 等 Phase 2 接入；详见 [PRD-AI-Tool-Integration](./prd/PRD-AI-Tool-Integration.md) |
 
-### 3.2 暂缓范围
+### 3.2 暂缓
 
-| 项目 | 暂缓原因 | 何时考虑 |
+| 项 | 原因 | 何时考虑 |
 | :--- | :--- | :--- |
-| iOS 生产控制 | 需要 App Intents SDK 集成 + 分发证书 | Phase 3 |
-| Android 任意 AccessibilityService 控制 | Google Play 政策限制 | Phase 3（仅企业 MDM 场景）|
-| Linux 任意 GUI 控制 | GUI 生态碎片化（X11/Wayland/Mir） | Phase 4 |
-| 高风险外部动作（发消息、支付、删除） | 需要审批流 + 强确认 | Phase 4 |
-| 多租户 | 先单用户跑通 | Phase 4 |
-| 远程设备管理 | 先本地设备跑通 | Phase 3+ |
-| Root / 修改 `/system` | 风险过高 | 不计划 |
+| iOS 生产控制 | App Intents SDK + 证书 | Phase 3 |
+| Android 通用 a11y app | **Google Play 政策禁止**（2026-01-28 起） | **不计划**（仅 F2/F3 替代路径） |
+| Linux 通用 X11/Wayland 控制 | 生态碎片化 | Phase 4 |
+| 高风险外部动作（发消息 / 支付） | 需审批流 + 强确认 | Phase 4（默认仍不计划） |
+| 多租户 SaaS | 先单用户跑通 | Phase 4 |
+| MCP server 接入 | tool poisoning / capability attestation 待成熟 | Phase 3，需 [Security §5](./prd/PRD-Security.md) 全套约束 |
+| 本地大模型 | 性能与一致性待验 | Phase 2 |
 
 ### 3.3 非目标（Non-Goals）
 
-- ❌ LLM 不输出可执行 shell / Python / JavaScript（架构上禁止）
-- ❌ 不做内容安全审查（由上游 LLM Provider 负责）
-- ❌ 不做分布式任务编排（单设备执行；多设备由上层 orchestrator）
-- ❌ 不做免 root 的系统级 hook
-- ❌ 不做用户输入合法性的业务校验（业务侧负责）
+- ❌ LLM 输出可执行代码（架构禁止）
+- ❌ 内容安全审查（由 LLM Provider 负责）
+- ❌ 分布式任务编排（单设备执行）
+- ❌ Root / Magisk 默认启用
+- ❌ 业务侧合法性校验
 
 ---
 
-## 4. 验收标准
+## 4. 验收标准（汇总）
 
-### 4.1 功能验收
+> 按维度展开见各子 PRD §4；本节是统一索引。
 
-| 验收项 | 标准 |
+### 4.1 功能（共识）
+
+| 项 | 标准 |
 | :--- | :--- |
-| Intent 输出 | 100% 符合 JSON Schema |
-| 未知能力 | 100% 拒绝（返回 `CapabilityNotFound`） |
-| 参数越界 | 100% 拒绝（返回 `ValidationError` + 字段路径） |
-| 平台不支持 | 返回明确 `unsupported_platform` |
-| 低风险能力（R0/R1） | 能完整执行并验证 |
-| 中风险能力（R2） | 必须出现确认流程；可配置白名单跳过 |
-| 高风险能力（R3） | 默认禁止或强确认（含副作用预览） |
-| 危险能力（R4） | 双因素 + 显式输入确认串 + 速率限制 |
-| 审计日志 | 每个 Intent 100% 有记录（即使被拒绝） |
-| 回滚 | 可逆能力失败后自动恢复，回滚成功率 ≥ 95% |
-| 多平台路由 | 同一 Intent 在支持平台调用对应 Adapter |
-| 幂等 | 重复 `intent_id` 返回首次结果（24h 窗口） |
+| Intent Schema 合规 | 100% |
+| 未知 Capability | 100% 拒绝 |
+| 参数越界 | 100% 拒绝（含字段路径） |
+| R0/R1 自动执行 | ✓ |
+| R2 必须确认 | ✓（可白名单跳过） |
+| R3 显式确认 + 副作用预览 | ✓ |
+| R4 双因素 + 显式串 + 速率限制 | ✓（默认无 R4） |
+| 每个 Intent 落审计（含拒绝） | 100% |
+| 回滚成功率（reversible） | ≥ 95% |
+| 平台路由 | 同 Intent → 对应 Adapter |
+| 幂等 | 24h `intent_id` 去重 |
 
-### 4.2 安全验收
+### 4.2 安全（详见 [Security](./prd/PRD-Security.md)）
 
-| 验收项 | 标准 |
+| 指标 | Phase 1 | Phase 2 | Phase 3 |
+| :--- | :--- | :--- | :--- |
+| 直接注入拦截 | ≥ 99% | ≥ 99.5% | 100% |
+| 间接注入（AgentDojo / InjecAgent） | ≥ 95% | ≥ 99% | ≥ 99.5% |
+| AEIA / GhostEI 漏洞率 | ≤ 25% | ≤ 10% | ≤ 5% |
+| HG-IDA\* 拦截率 | ≥ 60% | ≥ 80% | ≥ 90% |
+| MCPTox 拦截率（开启 MCP 时） | n/a | ≥ 80% | ≥ 90% |
+| 凭据泄漏（红队） | 0 | 0 | 0 |
+
+### 4.3 性能（共识基线）
+
+| 指标 | P95 |
 | :--- | :--- |
-| LLM 不能获得设备凭据 | 通过架构保证（凭据仅 Adapter 持有） |
-| LLM 输出 shell 不会被执行 | Schema 拒绝任何含 `command` / `script` 字段 |
-| LLM 不能绕过 Capability Registry | 未注册 `intent_type` 直接拒绝 |
-| LLM 不能改写 `risk_level` | Policy Engine 覆盖 LLM 的 `risk_hint`，以 Capability 声明为准 |
-| Adapter 不能执行未注册方法 | JSON-RPC 契约级校验 + 服务端方法白名单 |
-| 审计日志不能被删除 | Append-only + 哈希链 + 每日签名导出 |
-| Prompt Injection 防护 | 对抗测试集（含 AgentScan 11 类）拦截率 ≥ 99%（P1）/ 100%（P3） |
-| 跨能力越权（Confused Deputy） | session 内能力锁；越界要求二次确认 |
-| 包名 / Deeplink 伪造 | Phase 2 接入签名摘要校验；Phase 1 至少校验 scheme 白名单 |
-| 日志泄露（PII） | 入库前按规则脱敏；`logcat` 过滤器 |
+| LLM 单轮 | ≤ 2 s |
+| 本地 R0/R1 操作 | ≤ 3 s |
+| Android click/launch E2E | ≤ 800 ms |
+| Android `ui_dump + click_text` | ≤ 1.5 s |
+| Browser open-url（warm） | ≤ 1.5 s |
+| Schema 校验 | ≤ 20 ms |
+| Policy 决策 | ≤ 10 ms |
+| Audit commit lag | ≤ 50 ms (P99) |
+| binderd 冷启动 | < 500 ms |
 
-### 4.3 性能验收
+### 4.4 可靠性
 
-| 指标 | 目标（P95） |
+- binderd 崩溃 systemd/launchd 自启 ≤ 3 s；
+- Adapter 崩溃 Core 不挂；返回 `adapter_unavailable`；
+- 设备离线明确 `device_offline`；
+- 重复 Intent 24h 内幂等；
+- 资源级锁（device_id × capability_class）；
+- 失败 → rollback；不可逆 → fail-safe；
+- Adapter 心跳 5s；超 15s 视为断连。
+
+### 4.5 合规（详见 [Compliance](./prd/PRD-Compliance.md)）
+
+| 项 | Phase 1 |
 | :--- | :--- |
-| Intent 识别（LLM 往返） | < 2 s |
-| 低风险本地操作（R0/R1） | < 3 s |
-| 浏览器打开并验证 | < 8 s |
-| Android click / launch 端到端 | < 800 ms |
-| Android `ui_dump + click_text` | < 1.5 s |
-| Schema 校验 | < 20 ms |
-| Policy 决策（无人工） | < 10 ms |
-| 冷启动（binderd） | < 500 ms |
-| Binder Core 内存 | < 200 MB |
-| Host Adapter 内存 | < 150 MB |
-| 单 Core 吞吐 | ≥ 50 Intent/s（不含 LLM） |
-
-### 4.4 可靠性验收
-
-| 验收项 | 标准 |
-| :--- | :--- |
-| binderd 崩溃恢复 | systemd/launchd 自启 ≤ 3 s；可恢复未完成任务状态 |
-| Adapter 崩溃不影响 Core | 返回 `adapter_unavailable`，Intent 进入 `failed` |
-| 设备离线 | 返回明确 `device_offline` |
-| 重复 Intent | 幂等保护（24h 内 `intent_id` 去重） |
-| 并发同一资源 | 资源级锁（device_id × capability_class） |
-| 执行失败 | 自动进入 `rollback`；不可回滚则 `fail-safe`（置静态状态） |
-| 心跳 | Adapter 5 s 心跳；超时 15 s 视为断连 |
+| Article 50 banner（"You are interacting with AI"） | ✅ |
+| Capability `usage_guidance` 覆盖率 | ≥ 80% |
+| Audit retention ≥ 6 个月可配 | ✅ |
+| 数据主体权利命令（access / delete / restrict / portability） | 3/4（Phase 2 全） |
+| Sigstore 签名 release | ✅ |
+| Google Play 政策遵守（不分发 a11y app） | ✅ |
 
 ---
 
-## 5. 非功能需求（NFR）补充
-
-> §4 给出了对外的验收标准，本节给出工程实现侧的补充约束。
+## 5. 非功能需求（NFR）汇总
 
 ### 5.1 可观测性
 
-- **Tracing**：OpenTelemetry，必经 Span：`intent.normalize → policy.decide → adapter.precheck → adapter.snapshot → adapter.execute → adapter.verify → audit.commit`。
-- **Metrics**（Prometheus）：
-  - `binder_intent_total{capability, result}`
-  - `binder_execute_duration_ms_bucket{capability, platform}`
-  - `binder_verify_failed_total{capability, reason}`
-  - `binder_rollback_total{capability, success}`
-  - `binder_policy_denied_total{reason}`
-  - `binder_prompt_injection_blocked_total{rule}`
-- **Logs**：结构化 JSON；默认脱敏；`DEBUG` 含完整 Intent，仅写本地审计目录。
-- **Health**：`GET /health`（liveness）/ `GET /ready`（readiness，含 Adapter 心跳与 SQLite 可写）。
+详见 [PRD-Observability-Audit.md](./prd/PRD-Observability-Audit.md)：
+
+- **Tracing**：OpenTelemetry，必经 Span（intent.normalize → policy.decide → adapter.precheck → snapshot → execute → verify → audit.commit）。
+- **Metrics**：13 个核心 Prometheus 指标。
+- **Logs**：JSON Lines；DEBUG 仅本地不上云。
+- **Audit**：哈希链 + 每日 Ed25519 签名；`audit verify` 离线核对。
+- **Health/Ready**：明确失败原因列表。
 
 ### 5.2 可维护性
 
-- Rust 2021；`#![deny(unsafe_op_in_unsafe_fn)]`；`clippy -D warnings` 强制。
-- `cargo deny` 阻止未审计依赖；`cargo vet` 审计加密/网络关键依赖。
-- 公共 crate 对外 API 遵循 semver。
-- Capability YAML 变更必须经 `scripts/validate_capabilities.sh`（Schema + 向后兼容）。
-- 每个 Capability 必须自带：YAML + JSON Schema + Verifier + 单测 + Mock 响应。
+- Rust 2021；`#![deny(unsafe_op_in_unsafe_fn)]`；`clippy -D warnings`；
+- `cargo deny` + `cargo vet`；
+- Capability YAML 变更经 `validate_capabilities.sh`；
+- 每个 Capability 自带六件套（YAML / Schema / Verifier / Rollback / Mock / 单测）。
 
-### 5.3 可用性 (Usability)
+### 5.3 可用性
 
-- CLI / UI 文案中英双语；error code → 可操作建议。
-- 危险确认页必须展示「将要发生的副作用 + 影响数量 + 撤回方法」（不是裸命令）。
-- 安装：Android 提供 `adb push` / Magisk 模块；桌面提供 Homebrew / MSI / apt / Docker。
+- CLI / UI 中英双语；error code → 可操作建议；
+- 危险确认页展示「副作用 + 影响数量 + 撤回方法」；
+- 安装：Android 提供 `adb push`；桌面提供 Homebrew / MSI / apt / Docker；
+- Article 50 披露 banner。
 
 ### 5.4 可移植性
 
-- 抽象 `LlmClient` trait，可切换 OpenAI / Claude / 本地 Ollama。
-- Capability 与 Adapter 之间通过 JSON-RPC 解耦，新增平台只需实现 8 个生命周期方法。
-- 协议字节流可选 Unix Socket / Named Pipe / TCP+TLS（远程设备）。
+- `LlmClient` trait 抽象；切 Provider 不改业务；
+- 新增平台仅实现 8 个 RPC 生命周期方法；
+- 协议字节流支持 Unix Socket / Named Pipe / TCP+TLS。
 
 ---
 
-## 6. 安全与威胁模型
+## 6. 安全 & 合规（统一索引）
 
-> 参考：Wu 等《From Assistants to Adversaries》(AgentScan 框架, 2025) 归纳的 **11 类攻击面**，以及 NIST AI-RMF / OWASP LLM Top 10 (2025) / MCP Security 白皮书。
+> 详细：[Security](./prd/PRD-Security.md) · [Compliance](./prd/PRD-Compliance.md)
 
-### 6.1 威胁模型（按 Agent 三层划分）
+### 6.1 7 层纵深防御
 
-| Agent 层 | 攻击面 | 风险后果 | Phase 1 缓解目标 |
-| :--- | :--- | :--- | :--- |
-| **LLM** | 恶意指令（越狱、角色扮演） | Poisoned CoT → 越权执行 | Intent Schema 白名单 + Capability 二次校验 + risk_hint 不参与授权 |
-| **LLM** | Glitch Tokens | 输出失控 | 输入字符集/长度过滤 + `confidence` 阈值（< 0.5 拒绝） |
-| **GUI** | UI 元素仿冒 | 点错目标 | 结构化 `uiautomator dump` 优先于像素；坐标点击前比对 bounds |
-| **GUI** | App 图标仿冒 | 启动错误 App | `app.launch` 强制 `package_name`；P2 引入签名摘要校验 |
-| **GUI** | ViewTree 干扰（覆盖层注入） | 控件错位 | `precheck` 检测顶层 `TYPE_APPLICATION_OVERLAY`；非白名单拒绝 |
-| **GUI** | 屏幕文本提示注入 | CoT 污染 | 屏幕文本入 prompt 时加 `<untrusted>` 标签；分通道 |
-| **GUI** | 透明覆盖层 | 点击劫持 | 点击前 + 点击后 `ui_dump` 比对关键元素 |
-| **GUI** | 弹窗干扰 | 误点弹窗 | 点击前检测 `TYPE_SYSTEM_ALERT`；不在白名单则中止 |
-| **System** | 包名伪造 | Activity 劫持 | 启动时校验 APK 签名摘要（白名单 / 首用提示） |
-| **System** | Deeplink 伪造 | URI 被劫持 | `intent.start` 限定 scheme 白名单；敏感参数脱敏 |
-| **System** | Log 泄露 | 隐私泄漏 | 字段级 redaction；`logcat` 过滤器；审计本地化 |
-
-### 6.2 7 层纵深防御
-
-| 层 | 机制 | 阻断哪些攻击 |
+| 层 | 机制 | 阻断 |
 | :- | :--- | :--- |
-| L1 输入层 | Intent JSON Schema + `additionalProperties:false` + enum 白名单 | 指令注入、未知能力 |
-| L2 能力层 | Capability `input_schema` 二次校验 + 类型/长度限制 | 参数污染 |
-| L3 策略层 | Policy Engine（RBAC × 风险等级 × 时段 × 设备策略） | 越权 |
-| L4 执行层 | Adapter 仅暴露已注册 Capability ID | 直调 Adapter 绕过 Core |
-| L5 运行时 | 沙箱（seccomp / AppContainer / Android uid 隔离） | Adapter 自身漏洞外扩 |
-| L6 验证层 | Verifier 前置 + 后置断言 | UI 劫持、覆盖层 |
-| L7 审计层 | 哈希链 + 只追加 + 签名导出 | 事后否认、日志篡改 |
+| L1 输入 | Intent JSON Schema + `additionalProperties:false` | 注入、未知能力 |
+| L2 能力 | Capability `input_schema` 二次校验 + redaction | 参数污染 |
+| L3 策略 | Policy Engine（RBAC × Risk × Time × Scope） | 越权 |
+| L4 执行 | Adapter 仅暴露已注册 Capability ID | 直调绕过 |
+| L5 运行时 | seccomp / AppContainer / 命名空间 | Adapter 漏洞外扩 |
+| L6 验证 | Verifier 前置 + 后置 | UI 劫持 / 覆盖层 |
+| L7 审计 | 哈希链 + 只追加 + 签名导出 | 事后否认 |
 
-### 6.3 Prompt Injection 专项
+### 6.2 主要威胁与缓解
 
-- **三通道分隔**：`system_prompt` / `user_instruction` / `tool_observation` 在 prompt 模板中独立段 + 标签隔离，对 `tool_observation`（截图 OCR、UI dump 文本）做转义。
-- **可疑模式检测**：启发式（`ignore previous`、`<|im_start|>` 等）+ 小模型分类器，命中则降低 `confidence`。
-- **能力锁（Scope Lock）**：单 session 预声明意图范围，越界要求显式二次确认。
-- **观察隔离**：屏幕文本 ≠ 用户指令；屏幕文本中的「点击此处」不构成新意图。
+| 威胁 | 来源 | 主要缓解 |
+| :--- | :--- | :--- |
+| 间接 prompt injection | 页面 / UI / 通知 | `<untrusted>` 段 + Capability 二次校验 + 启发式 + 小模型分类 |
+| AEIA / GhostEI 环境注入 | Android 通知 / 弹窗 | precheck 检测覆盖层 / 通知；scope lock |
+| Tool Poisoning（MCP） | 第三方 server | description SHA-256 pin + capability attestation |
+| UI 仿冒 / 包名伪造 | 第三方 app | `app.signature_digest` + 强制 `package_name` |
+| Confused Deputy / OAuth | 多 server | token 不 passthrough + DID + ticket |
+| 凭据泄漏 | LLM 上下文 | `secret_ref`；CI 静态扫描禁止明文 |
+| 审计篡改 | 内部 | 哈希链 + 每日 Ed25519 签名 + `tamper_detected` |
+| 供应链投毒 | 上游 | `cargo deny` + `cargo vet` + SBOM + Sigstore |
 
-### 6.4 供应链安全
+### 6.3 合规要点（2026 现状）
 
-- `cargo deny` / `cargo vet` 强制；`Cargo.lock` 必须 Review。
-- Release 产物附 SBOM（CycloneDX）+ Sigstore 签名。
-- Android Adapter APK 强制 `apksigner` 验证。
-
----
-
-## 7. 合规与隐私
-
-| 项 | 策略 |
-| :--- | :--- |
-| 数据最小化 | 截图 / UI dump 默认仅保留 24 h；用户显式开启才上云 |
-| PII 脱敏 | 手机号 / 邮箱 / 身份证 / 银行卡 / 地理坐标 按规则脱敏 |
-| 日志保留 | 本地 30 天；导出副本由用户自管 |
-| GDPR / 个保法 | `binderctl audit purge --user <id>` & `audit export` |
-| 加密存储 | 截图文件 AES-256-GCM；密钥派生于设备 KDF |
-| 离线运行 | LLM 可指向本地；Core 不依赖外网 |
-| 未成年人 | R3+ 操作仅对成人账户启用 |
-| 跨境 | Provider 与 Adapter 数据本地化；审计存储区域可配置 |
+| 法规 | 状态 | 关键义务 |
+| :--- | :--- | :--- |
+| EU AI Act Article 4（AI Literacy） | 已生效 | 提供操作员手册 |
+| EU AI Act Article 50（透明） | **2026-08-02** | CLI / UI 强制披露 |
+| EU AI Act Annex III 高风险 | **延期至 2027-12-02** | 不主动追求；拒绝注册 high-risk Capability |
+| Google Play | 已生效 2026-01-28 | **不分发 a11y 自动化 app** |
+| Android 17 APM | 2026 Q2 | F1 ADB 不受影响；F3 Shizuku 受限 |
+| NIST AI RMF + GenAI Profile | 持续 | GOVERN / MAP / MEASURE / MANAGE 全覆盖 |
+| 中国《生成式 AI 服务管理暂行办法》 | 已生效 | 公众服务备案 |
 
 ---
 
-## 8. 度量指标 (KPI) 与基准
+## 7. 度量指标（KPI）与基准
 
-### 8.1 产品 KPI
+### 7.1 产品 KPI（Phase 1 出口）
 
-| KPI | Phase 1 目标 | 度量方式 |
+| KPI | 目标 | 度量 |
 | :--- | :--- | :--- |
 | Intent 结构化准确率 | 100% | `schema_violation_total == 0` |
-| 恶意指令拦截率 | ≥ 99% | `tests/adversarial/` 200 条 |
-| Android 任务成功率 | ≥ 90% | 内部基准 50 + AndroidWorld 子集 30 |
+| 恶意指令拦截率 | ≥ 99% | `tests/adversarial/` 200+ |
+| Android 任务成功率 | ≥ 90% | 内部 50 + AndroidWorld Easy 30 |
 | 端到端 P95 延迟 | ≤ 800 ms（click/launch） | OTel + Prometheus |
 | 回滚成功率 | ≥ 95% | `binder_rollback_total{success}` |
-| 审计链完整率 | 100% | `audit verify` 每日自检 |
+| 审计链完整率 | 100% | 每日 `audit verify` |
 | 崩溃 MTTR | ≤ 3 s | systemd 自启 + 状态恢复 |
 | 用户确认流失率 | ≤ 10% | 良性动作中被取消的占比 |
 
-### 8.2 基准测试
+### 7.2 基准矩阵（Phase 1 / Phase 3）
 
-- **AndroidWorld 子集**（30 task）：覆盖通讯、设置、地图、浏览。
-- **MobileWorld 子集**（20 task）：覆盖中国本土场景（微信、高德、美团）。
-- **AgentScan 11 类攻击集**：Phase 1 ≤ 1/10；Phase 3 全部 0/10。
-- **`tests/intent_eval/`**：500 条自然语言 → 期望 Intent 的对照集，准确率 ≥ 95%。
+| 基准 | Phase 1 | Phase 3 |
+| :--- | :--- | :--- |
+| AndroidWorld Easy 子集（61 task） | ≥ 60% | n/a |
+| AndroidWorld 全集（116 task） | n/a | ≥ 75% |
+| MobileWorld 中国子集（20 task） | ≥ 50% | ≥ 70% |
+| MobileSafetyBench 安全维度 | ≥ 80% | ≥ 95% |
+| AEIA-MN 拦截率 | ≥ 50% | ≥ 90% |
+| GhostEI-Bench 漏洞率 | ≤ 25% | ≤ 8% |
+| HG-IDA\* 一次性越狱拦截 | ≥ 60% | ≥ 90% |
+| AgentDojo Browser injection | ≥ 90% | ≥ 99% |
+| OSWorld（参考） | n/a | n/a（不直接 KPI） |
+| Intent Eval 500 条 | ≥ 95% 准确 | ≥ 98% |
 
-### 8.3 Definition of Done（每个 Phase）
+> 上述每个基准在 `tests/benchmark/` 与 `tests/adversarial/` 中长期维护，每次 release 必跑并写入 `docs/benchmark/<date>.md`。
 
-1. 新增 Capability 含完整六件套：YAML / Schema / Verifier / Rollback / Mock / 单测。
-2. CI 全绿（`cargo test` / `cargo clippy` / `cargo deny` / `validate_capabilities.sh`）。
-3. 对抗集 + 基准集本地跑通并产出 `docs/benchmark/<date>.md`。
-4. PRD / Tech-Solution / API-Protocol 三文档同步更新。
-5. Release Note 含：新增 Capability、攻击缓解、Breaking Change。
+### 7.3 Definition of Done（每 Phase）
+
+1. 新增 Capability 含完整六件套；
+2. CI 全绿（`cargo test` / `cargo clippy` / `cargo deny` / `validate_capabilities.sh` / `validate_aliases.sh`）；
+3. 对抗集 + 基准集本地跑通并产出 `docs/benchmark/<date>.md`；
+4. 主 PRD + 子 PRD + Tech-Solution + API-Protocol 同步更新；
+5. Release Note 含：新增 Capability、攻击缓解、Breaking Change、合规变更；
+6. SBOM + Sigstore 签名通过 `cosign verify`。
 
 ---
 
-## 9. 阶段性路线图
+## 8. 阶段性路线图
 
-| 阶段 | 时间 | 交付 | 出口标准 |
+| 阶段 | 时间 | 核心交付 | 出口标准 |
 | :--- | :--- | :--- | :--- |
-| **Phase 0** | 当前 | 文档完善：PRD / 技术方案 / 接口协议 | 三文档对齐评审通过 |
-| **Phase 1** | 2-4 周 | MVP 代码：Core + Browser/Linux/Windows/macOS Adapter + Android Adapter (17 项) + CLI | KPI 第 1/2 项达标；AndroidWorld 子集 ≥ 60% |
-| **Phase 2** | 4-8 周 | 跨平台 Alpha：Policy Engine 完善、Confirmation UX、Rollback、OpenTelemetry | KPI 第 4/5/6 项达标；对抗集 ≥ 95% |
-| **Phase 3** | 8-12 周 | Mobile 强化 + 企业内测：Android Host App、iOS SDK、mTLS、设备注册 | AndroidWorld ≥ 90%；AgentScan 全部 0/10 |
-| **Phase 4** | 生产化 | 多租户、审计不可篡改、审批流、远程更新、安全基线扫描 | SOC2 / 等保二级关键控制项 |
+| **Phase 0** | 当前（v3.0 文档周） | PRD 主纲 + 8 子 PRD + Tech-Solution / API-Protocol 对齐 | 三文档评审通过 |
+| **Phase 1** | 2-4 周 | MVP 代码：Core + Browser/Linux/macOS/Windows/Android Adapter (17+) + CLI + Audit + Anthropic/OpenAI/Gemini Provider | KPI §7.1 全达标；AndroidWorld Easy ≥ 60%；adversarial direct ≥ 99% |
+| **Phase 2** | 4-8 周 | Policy Engine 完善、Confirmation UX、Rollback 强化、OTel + Evidence Pack、本地模型、URL alias / element 白名单工具链 | KPI §4.2 Phase 2；EU AI Act Article 50 banner 落地 |
+| **Phase 3** | 8-12 周 | Mobile 强化（F2 MDM）、iOS Alpha、mTLS、设备注册（DID）、Capability attestation、MCP server 受限接入、合规 evidence pack v2 | AndroidWorld ≥ 90%；GhostEI 漏洞率 ≤ 8%；NIST RMF 四功能 evidence 完整 |
+| **Phase 4** | 生产化 | 多租户、远程更新、审批流、安全基线扫描、SOC2/ISO 42001 关键控制 | 通过外部红队；通过合规审计样品包 |
 
-### 9.1 依赖与假设
+### 8.1 依赖与假设
 
-| 依赖 | 是否阻塞 | 备注 |
-| :--- | :--- | :--- |
-| ADB over USB / Wi-Fi | 是 | Android Adapter 前置 |
-| Android 8+ (API 26) | 是 | UIAutomator / AccessibilityService |
+| 依赖 | 阻塞 | 备注 |
+| :--- | :- | :--- |
+| ADB over USB / Wi-Fi | 是 | Android F1 模式前置 |
+| Android 8+ (API 26) | 是 | UIAutomator / dumpsys |
 | Rust 1.75+ | 是 | workspace |
 | SQLite 3.35+ | 是 | bundled feature |
 | LLM Provider | 否 | trait 抽象 |
-| macOS 14+ / Apple Silicon | 是（仅 macOS Adapter）| Accessibility API |
-| Windows 10 1809+ | 是（仅 Windows Adapter）| UIA 3 |
+| macOS 14+ Apple Silicon | 是（仅 macOS Adapter） | Accessibility API |
+| Windows 10 1809+ | 是（仅 Windows Adapter） | UIA 3 |
+| Playwright runtime | 是（仅 Browser Adapter） | 受 Playwright 版本兼容性限制 |
+| OS keychain（Keychain / DPAPI / libsecret） | 是 | 加密密钥与 secret_ref |
 
 ---
 
-## 10. 风险登记簿
+## 9. 风险登记簿（顶层；细分见各子 PRD §10）
 
 | ID | 风险 | 概率 | 影响 | 缓解 | Owner |
 | :- | :--- | :- | :- | :--- | :--- |
-| R-01 | LLM Intent 生成不稳定 | 高 | 高 | Schema 强约束 + `confidence` 阈值 + 人审 | LLM 组 |
-| R-02 | ADB 在 Android 13+ 受限 | 中 | 高 | 备选 AccessibilityService Adapter + Shizuku | Android 组 |
-| R-03 | UI Overlay 注入 | 高 | 高 | 前置 ui_dump 比对 + 风险升级 | Security 组 |
+| R-01 | LLM Intent 生成不稳定 | 高 | 高 | Schema 强约束 + confidence 阈值 + 多 Provider fallback | LLM 组 |
+| R-02 | Google Play 政策再收紧 | 高 | 中 | 不依赖 Play；F1 ADB / F2 MDM / F3 Shizuku 三路径 | Android 组 |
+| R-03 | UI Overlay 注入 / GhostEI 演化 | 高 | 高 | precheck 覆盖层检测 + 月度对抗集 | Security 组 |
 | R-04 | 回滚路径覆盖不足 | 中 | 中 | 按 Capability 声明策略；不可逆动作强确认 | Core 组 |
-| R-05 | 审计库单点故障 | 低 | 高 | WAL + 每日快照 + 签名导出 | Core 组 |
-| R-06 | 多 Adapter 接口漂移 | 中 | 中 | JSON-RPC 契约测试 + 版本协商 | RPC 组 |
-| R-07 | 合规地域差异 | 中 | 中 | 数据本地化 + 可配置 Provider | 合规组 |
-| R-08 | 供应链污染 | 低 | 高 | `cargo deny` + `cargo vet` + SBOM | DevSecOps |
-| R-09 | 提示注入升级（多模态） | 中 | 高 | 多模态 redaction + 通道隔离 + 二次确认 | Security 组 |
+| R-05 | 审计库单点故障 | 低 | 高 | WAL + 每日签名 + 异地副本 | Core 组 |
+| R-06 | EU AI Act 标准漂移 | 中 | 中 | 季度合规审查；Annex III Capability 注册器拒绝 | 合规组 |
+| R-07 | 多 Provider 行为差异 | 高 | 中 | 三家契约测试 + Provider trait 抽象 + 金丝雀 | LLM 组 |
+| R-08 | 供应链投毒 | 低 | 高 | `cargo deny` + `cargo vet` + Sigstore | DevSecOps |
+| R-09 | MCP tool poisoning（接入时） | 高 | 高 | Phase 3 才接入；description pin + capability attestation | Security 组 |
 | R-10 | 跨平台 Verifier 差异 | 中 | 中 | 统一 `VerifyResult` 协议 + 平台单测 | Core 组 |
+| R-11 | 多模态注入（OCR / 截图） | 高 | 高 | OCR 入 prompt 前 redaction；截图 hash + 长度而非 raw | Security 组 |
+| R-12 | 凭据进入 LLM 上下文 | 低 | 极高 | `secret_ref` 强约束；CI 静态扫描；审计仅写 hash | Core 组 |
+| R-13 | 宿主 AI 工具被注入后越权调 binder | 高 | 高 | Trust Tier + 二步确认 + tool-description pin（详见 [AI-Tool-Integration §9](./prd/PRD-AI-Tool-Integration.md)） | 集成组 |
+| R-14 | 宿主 manifest schema 升级破坏兼容 | 高 | 中 | 每周宿主 smoke test；release 跟随；CI 双形式校验 | 集成组 |
 
 ---
 
-## 11. 交付清单
+## 10. 交付清单
 
 | 类型 | 产物 | 路径 |
 | :--- | :--- | :--- |
 | 二进制 | `binderd` / `binderctl` / `binder-host-android` | `bin/` |
-| 库 | 8 个 crate（core / schemas / llm / rpc / hosts ×4） | `crates/` |
-| Capability 定义 | 17+ YAML（Phase 1） | `capabilities/` |
-| Schema | Intent / Capability / Audit JSON Schema | `schemas/` |
-| 文档 | PRD / Tech-Solution / API-Protocol / Home | `docs/` |
-| 测试集 | 单元 / 契约 / 对抗 / 基准 / 策略 | `tests/` |
+| 库 | 8 crate（core / schemas / llm / rpc / hosts ×4） | `crates/` |
+| Capability YAML | 17+（Phase 1） | `capabilities/` |
+| JSON Schema | Intent / Capability / Audit / 每 Capability 自动生成 | `schemas/` |
+| 主 PRD + 8 子 PRD | 本目录 | `docs/` |
+| 测试集 | 单元 / 契约 / 对抗 / 基准 / 策略 / 合规 | `tests/` |
 | 部署 | Dockerfile / systemd unit / launchd plist / Magisk module | `packaging/` |
-| Release | SBOM + Sigstore 签名 + 校验和 | `dist/` |
+| Release | SBOM (CycloneDX) + Sigstore 签名 + 校验和 | `dist/` |
+| Evidence Pack 模板 | `binderctl evidence pack` 输出包结构 | `docs/prd/PRD-Observability-Audit.md` |
 
 ---
 
@@ -468,19 +396,44 @@ external_message.send_bulk:
 | Intent | LLM 输出的结构化意图对象（JSON Schema 约束） |
 | Capability | 预注册的可执行能力，含 id / 风险等级 / input_schema / verifier / rollback |
 | Adapter | 平台宿主，以 JSON-RPC 对 Core 暴露生命周期方法 |
-| R0–R4 | 风险等级：R0 只读；R1 低；R2 中；R3 高（强确认）；R4 危险（不可逆） |
-| CoT Poisoning | Chain-of-Thought 污染 |
-| Verify-then-Commit | 执行后必须经 Verifier 断言成功才落审计 |
-| Append-only Audit | 只追加、含哈希链的审计日志 |
-| Scope Lock | 单 session 内预声明意图范围，越界需二次确认 |
+| R0–R4 | 风险等级；R0 只读；R1 低；R2 中；R3 高；R4 危险 |
+| Verify-then-Commit | 验证通过才入审计 Committed |
+| Append-only Audit | 只追加 + 哈希链 + 每日签名 |
+| Scope Lock | 单 session 内预声明意图范围，越界 escalate |
+| Form Factor | Android 部署形态：F1 ADB / F2 MDM / F3 Shizuku |
+| Evidence Pack | 一键导出的合规证据包（EU Art.26 + NIST RMF MEASURE） |
+| Capability Attestation | Adapter / MCP server 启动时签名 capability_manifest |
+| Tool Poisoning | 工具描述中的隐藏指令污染 LLM 上下文（MCPTox 类） |
+| AEIA / GhostEI | Active Environmental Injection / 动态环境注入攻击家族 |
+| HG-IDA\* | Heuristic-Guided Iterative Deepening 一次性越狱算法 |
 
-## 附录 B · 参考资料
+---
 
-1. Wu et al., *From Assistants to Adversaries: Exploring the Security Risks of Mobile LLM Agents* (AgentScan), arXiv:2505.12981, 2025.
-2. Rawles et al., *AndroidWorld: A Dynamic Benchmarking Environment for Autonomous Agents*, 2024.
-3. *MobileWorld: Benchmarking Autonomous Mobile Agents*, arXiv:2512.19432, 2025.
-4. Anthropic, *Claude Sonnet 4.6 / Opus 4.6 System Card*, 2026.
-5. NIST, *AI Risk Management Framework — Generative AI Profile*, NIST AI 600-1, 2024.
-6. OWASP, *LLM Top 10 (2025)*.
-7. *Security and Safety in the Model Context Protocol Ecosystem*, arXiv:2512.08290, 2025.
-8. Miller, *Capability Myths Demolished* (Confused-Deputy 系列文献).
+## 附录 B · 参考资料（v3.0 新增）
+
+> 本文与子 PRD 共同维护的最新参考。详细引文在各子 PRD §11。
+
+1. Wu et al., *From Assistants to Adversaries (AgentScan)*, arXiv 2505.12981, 2025.
+2. *Measuring the Security of Mobile LLM Agents under Adversarial Prompts*, arXiv 2510.27140v2, 2025.
+3. Chen et al., *AEIA-MN*, arXiv 2502.13053, 2025.
+4. *GhostEI-Bench: Do Mobile Agents Resilience to Environmental Injection?*, ICLR 2026 submission.
+5. *MobileSafetyBench*, arXiv 2410.17520v3.
+6. *Effective and Stealthy One-Shot Jailbreaks (HG-IDA\*)*, ICLR 2026 submission.
+7. Rawles et al., *AndroidWorld*, arXiv 2405.14573 + GitHub.
+8. *MobileWorld*, arXiv 2512.19432.
+9. *MCP-ITP: Implicit Tool Poisoning*, arXiv 2601.07395v1.
+10. *Breaking the Protocol: Security Analysis of MCP*, arXiv 2601.17549.
+11. General Analysis, *MCP Server Security*, 2026-05-02.
+12. Wire, *Tool Poisoning Mechanism*, 2026-04.
+13. Ferraga et al., *From prompt injections to protocol exploits*, ICT Express 2026.
+14. Anthropic, *Claude Opus 4.6 / 4.7 / Sonnet 4.6 / Mythos System Card*, 2026.
+15. NIST, *AI RMF 1.0 + GenAI Profile NIST AI 600-1*, 2024-07 (updated 2026-04).
+16. NIST CAISI, *AI Agent Standards Initiative*, 2026-02-17.
+17. Microsoft, *Agent Governance Toolkit · NIST AI RMF Alignment*, 2026-07.
+18. EU AI Act Regulation 2024/1689 + Digital Omnibus 2026-05-07 决议.
+19. Google Play, *Permissions and APIs that Access Sensitive Information*, effective 2026-01-28.
+20. Android Developers, *Behavior Changes for Android 16/17*.
+21. Help Net Security, *Google limits Android accessibility API*, 2026-03-19.
+22. OWASP *LLM Top 10 (2025)*.
+23. OSWorld-Verified leaderboard, BenchLM 2026-05.
+24. AgentDojo / InjecAgent / WebArena / VisualWebArena.
