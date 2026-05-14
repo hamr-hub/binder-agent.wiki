@@ -1,0 +1,346 @@
+# 子 PRD · 可观测性与审计
+
+> Version: v1.0 · 2026-05-14 · Status: **Draft**
+>
+> 父文档：[../PRD.md](../PRD.md)
+> 关联：[PRD-Security.md](./PRD-Security.md) · [PRD-Compliance.md](./PRD-Compliance.md) · [PRD-Capability-Policy.md](./PRD-Capability-Policy.md)
+>
+> 本文规定 metric / log / trace / audit 四类信号的产生、字段、保留策略，以及 EU AI Act Article 26 / NIST AI RMF MEASURE 子功能的 evidence 落地。
+
+---
+
+## 0. 设计原则
+
+1. **Verify-then-Commit**：审计落账发生在 verifier 通过之后；失败 / 拒绝同样落账（标 `outcome` 字段）。
+2. **结构化优先**：所有信号用 JSON / OTel attribute；禁止 free-form `printf`-style 日志放敏感字段。
+3. **本地默认**：默认所有信号写本地；上云需要显式 `cloud_consent=true`。
+4. **不可篡改**：审计哈希链 + 每日签名导出；篡改即可被离线核对发现。
+5. **隐私第一**：默认 redact PII / 凭据 / 路径；DEBUG 级仅写 `audit/<date>/debug/`，不进 OTel。
+
+---
+
+## 1. 信号四件套
+
+```
+                    ┌────────────────────────────────────────────┐
+                    │ Audit Chain (SQLite + SHA-256 链 + 签名)    │  ← 长期 / 不可改
+                    ├────────────────────────────────────────────┤
+                    │ Tracing (OpenTelemetry)                    │  ← 中期 / 调试
+                    ├────────────────────────────────────────────┤
+                    │ Metrics (Prometheus / OTLP)                │  ← 长期 / 聚合
+                    ├────────────────────────────────────────────┤
+                    │ Logs (结构化 JSON)                          │  ← 中期 / 故障定位
+                    └────────────────────────────────────────────┘
+```
+
+### 1.1 Audit（L7 防御层）
+
+- 引擎：SQLite（WAL 模式，bundled feature）；
+- 表：`audit_records`（append-only）+ `audit_seals`（每日封章）；
+- 哈希链：`H_n = SHA256(H_{n-1} \|\| canonical(record_n))`；
+- 签名：每日 RotateAndSign 用 daemon Ed25519 私钥；
+- 备份：可选异地 S3 / OSS / 本地外置盘；
+- 命令：`binderctl audit verify` / `audit export` / `audit purge --user`。
+
+### 1.2 Tracing（OpenTelemetry）
+
+每条 Intent 必经 span：
+
+```
+intent.received                         (root)
+  ├─ intent.normalize
+  ├─ policy.decide
+  │    └─ confirmation.prompt           (R2+)
+  ├─ adapter.precheck
+  ├─ adapter.snapshot                   (reversible 时)
+  ├─ adapter.execute
+  ├─ adapter.verify
+  │    ├─ ui_dump.diff
+  │    └─ state.diff
+  ├─ rollback.exec                      (失败时)
+  └─ audit.commit
+```
+
+每个 span 必备 attribute：
+
+- `intent.id`
+- `intent.type`
+- `capability.id`
+- `capability.version`
+- `risk.declared`
+- `risk.effective`
+- `outcome`（success / verify_failed / rolled_back / denied / error）
+
+### 1.3 Metrics（Prometheus exposition / OTLP）
+
+| Metric | 类型 | 标签 | 用途 |
+| :--- | :--- | :--- | :--- |
+| `binder_intent_total` | counter | capability, platform, outcome | 健康度 |
+| `binder_execute_duration_ms` | histogram | capability, platform | 性能 SLO |
+| `binder_verify_failed_total` | counter | capability, reason | UI 漂移 / 注入预警 |
+| `binder_rollback_total` | counter | capability, success | 回滚成功率 KPI |
+| `binder_policy_denied_total` | counter | reason | 越权统计 |
+| `binder_confirmation_required_total` | counter | risk_level, accepted | 用户摩擦观测 |
+| `binder_prompt_injection_blocked_total` | counter | rule, source | 防御实效 |
+| `binder_capability_lock_violation_total` | counter | from_scope, to_scope | scope lock 监控 |
+| `binder_llm_latency_ms` | histogram | provider, model | LLM 性能 |
+| `binder_llm_confidence` | histogram | provider | 输出可信度分布 |
+| `binder_audit_chain_lag` | gauge | — | 哈希链与 commit 延迟（应近 0） |
+| `binder_adapter_heartbeat_age_sec` | gauge | platform | 心跳新鲜度 |
+| `binder_active_sessions` | gauge | — | 并发 |
+| `binder_adapter_lock_wait_ms` | histogram | resource_class | 资源锁竞争 |
+
+### 1.4 Logs
+
+- 格式：JSON Lines，UTF-8；
+- 字段：`ts, level, intent_id, capability, msg, attrs`；
+- 默认 level：INFO；
+- DEBUG 含完整 Intent 与 observation，仅写 `audit/<date>/debug/`，不上云、不入 OTel；
+- 禁用 `panic!()` 写敏感字段。
+
+---
+
+## 2. Audit Record Schema
+
+```json
+{
+  "record_id": "01H...",
+  "timestamp": "2026-05-14T10:23:45.123Z",
+  "intent_id": "intent_01H...",
+  "session_id": "sess_01H...",
+  "user_id_hash": "sha256:...",
+  "device_id_hash": "sha256:...",
+  "capability": "android.screen.click",
+  "capability_version": "1.2.0",
+  "platform": "android",
+  "risk_declared": "R2",
+  "risk_effective": "R2",
+  "decision": "allow",
+  "decision_reason": ["medium_risk_confirmed"],
+  "params_redacted": { "x": 540, "y": 960 },
+  "outcome": "success",
+  "verify_result": { "method": "ui_state_change", "ok": true, "took_ms": 312 },
+  "rollback": null,
+  "duration_ms": 612,
+  "llm": {
+    "provider": "anthropic",
+    "model": "claude-opus-4-7",
+    "confidence": 0.94,
+    "injection_score": 0.02
+  },
+  "policy_snapshot": "policy@1.4.0",
+  "evidence_refs": [
+    "screenshot://2026/05/14/abc123.png",
+    "ui_dump://2026/05/14/abc123.xml"
+  ],
+  "prev_hash": "sha256:...",
+  "this_hash": "sha256:..."
+}
+```
+
+### 2.1 Canonicalization
+
+- 用 [JCS (RFC 8785)](https://tools.ietf.org/html/rfc8785) 规范化，再 SHA-256；
+- 不允许浮点字段（统一整数毫秒 / 字符串）；
+- `prev_hash` 始终指向上一条 commit；空值 → `genesis: <daemon_install_id>`。
+
+### 2.2 Outcome 枚举
+
+```
+success          — 成功并验证通过
+verify_failed    — 执行后验证失败（不一定未发生）
+rolled_back      — 已回滚到 snapshot
+denied           — 被 Policy 拒绝
+error            — Adapter / 系统错误
+timed_out        — 超 timeout 上限
+cancelled        — 用户取消
+fail_safe        — 不可逆动作的 fail-safe 静态化
+```
+
+### 2.3 Redaction 规则
+
+每个 Capability YAML 声明 `audit.redaction`；通用规则：
+
+| 字段类型 | 默认 | 说明 |
+| :--- | :--- | :--- |
+| 凭据（password / token / cookie） | drop | 永不入审计 |
+| 手机号 / 邮箱 / 身份证 / 银行卡 | mask | 保留前 3 + 后 2 位 |
+| 地理坐标 | drop（默认）/ city（user_consent=true） | 降精度 |
+| 文件路径 | hash | SHA-256 前 12 位 + 后缀 |
+| 屏幕坐标 | keep | 一般非 PII |
+| URL query | mask query | 保留 host + path，query 仅长度 |
+
+---
+
+## 3. Evidence Pack（EU AI Act Article 26 + NIST RMF MEASURE）
+
+> 部署者需向监管 / 内审证明"系统在按设计运行"。本节给出可一键导出的 evidence 包。
+
+```bash
+binderctl evidence pack \
+  --since 2026-04-01 --until 2026-05-01 \
+  --include audit,traces,metrics,benchmark,policy \
+  --sign --output evidence-2026-04.tar.zst
+```
+
+包内容：
+
+```
+evidence-2026-04.tar.zst
+├── manifest.json                # 索引 + 签名
+├── audit/
+│   ├── records.jsonl            # JCS 序列化
+│   ├── seal-2026-04-{01..30}.sig
+│   └── chain-summary.json
+├── traces/
+│   └── otlp-2026-04-*.proto     # 选择性导出（默认抽样）
+├── metrics/
+│   ├── prometheus-snapshot.txt
+│   └── slo-report.md
+├── benchmark/
+│   ├── androidworld-2026-04.md
+│   ├── adversarial-summary.md
+│   └── policy-coverage.md
+├── policy/
+│   ├── policy@1.4.0.yaml
+│   └── capability-registry@1.4.0.snapshot.json
+└── README.md                    # Article 26 mapping 表
+```
+
+### 3.1 NIST RMF 映射
+
+| RMF Function | Evidence Pack 子目录 |
+| :--- | :--- |
+| GOVERN | `policy/`, `manifest.json`（签名链） |
+| MAP | `policy/capability-registry`（高风险标签） |
+| MEASURE | `metrics/`, `benchmark/`, `audit/chain-summary.json` |
+| MANAGE | `audit/records.jsonl`（含 rollback / kill switch 事件） |
+
+### 3.2 EU AI Act Article 26
+
+| 义务 | Evidence |
+| :--- | :--- |
+| 自动生成日志 ≥ 6 个月 | `audit/records.jsonl` + retention 配置 |
+| 异常事件 15 天内报告 | `audit/incident-*.json`（按 outcome=error/verify_failed 抽取） |
+| 人类监督员有效 | `audit/records.jsonl` 中 confirmation 记录占比 |
+| 系统按 provider 指引使用 | `manifest.json` 含 daemon 版本 + policy 版本 + 部署模式 |
+
+---
+
+## 4. Health & Readiness
+
+| 端点 | 说明 |
+| :--- | :--- |
+| `GET /health` | liveness：daemon 进程在跑 |
+| `GET /ready` | readiness：Adapter 心跳 + SQLite 可写 + Capability Registry 就绪 |
+| `GET /metrics` | Prometheus exposition |
+| `GET /version` | daemon + capability registry 版本 + git commit |
+
+`ready` 失败原因列表（必须明示）：
+
+- `adapter_unhealthy(<platform>)`
+- `audit_db_locked`
+- `policy_load_failed`
+- `tamper_detected`
+
+---
+
+## 5. Tracing Privacy & Sampling
+
+- 默认 sampling rate：10%（生产）/ 100%（dev）；
+- 强制采样：`outcome ∈ {error, denied, rolled_back, verify_failed}`；
+- DEBUG 级 span 含 raw observation；只在本地 OTel collector，不上云；
+- OTel exporter 走 OTLP/gRPC + mTLS；Provider 端可关闭。
+
+---
+
+## 6. SLO
+
+| SLO | 目标 | 测量窗口 |
+| :--- | :--- | :--- |
+| Intent E2E P95（R0/R1 本地） | ≤ 3 s | 7 天滚动 |
+| Android click/launch P95 | ≤ 800 ms | 7 天 |
+| Browser open-url P95（warm） | ≤ 1.5 s | 7 天 |
+| Audit commit lag | ≤ 50 ms (P99) | 24 h |
+| Adapter 心跳新鲜度 | ≤ 15 s | 实时 |
+| Policy decision latency | ≤ 10 ms (P95) | 24 h |
+| Capability schema validation | ≤ 20 ms (P95) | 24 h |
+| 系统可用率 | ≥ 99.5%（dev） / ≥ 99.9%（企业） | 30 天 |
+
+> SLO 突破 5 分钟 → 触发 alert（PagerDuty / OnCall webhook）。
+
+---
+
+## 7. Dashboard 模板
+
+随 release 提供 Grafana / SigNoz JSON：
+
+| Dashboard | 关键 panel |
+| :--- | :--- |
+| **Overview** | Intent 量、成功率、风险等级分布、活跃 session |
+| **Performance** | E2E latency 分位、Adapter 各 step 时延 |
+| **Security** | injection blocked、policy denied、tamper events |
+| **Capability** | 每 capability 的 calls / verify_failed / rollback |
+| **LLM** | confidence 分布、provider 延迟、injection score |
+| **Compliance** | confirmation 接受率、audit chain 完整性、retention violations |
+
+---
+
+## 8. Tamper Detection 与响应
+
+`binderctl audit verify` 离线核对：
+
+```
+$ binderctl audit verify --since 2026-04-01
+✓ 142,318 records, hash chain intact
+✓ 30 daily seals verified
+✓ no gap in record_id sequence
+```
+
+任何不通过：
+
+- daemon 进入 `tamper_detected` 状态；
+- 拒绝新 Intent；
+- 自动生成事件 → 报警 → 人工恢复（仅可在受控介质上 fork hash chain，标记 `audit_chain_forked`）。
+
+---
+
+## 9. 数据 retention 策略
+
+| 数据 | 默认 retention | EU Art.26 最低 | 可配置范围 |
+| :--- | :--- | :--- | :--- |
+| Audit records | 永久（可归档） | ≥ 6 个月 | 6 个月 ~ 永久 |
+| Audit seals (daily sig) | 永久 | ≥ 6 个月 | 6 个月 ~ 永久 |
+| Screenshots / dumps | 24 h | n/a | 1 h ~ 7 天 |
+| HAR / browser traces | 7 天 | n/a | 1 ~ 30 天 |
+| OTel traces | 7 天 | n/a | 1 ~ 30 天 |
+| Metrics | 30 天（local） | n/a | 7 ~ 90 天 |
+| LLM raw prompt | 7 天 | n/a | 0 ~ 30 天 |
+| Debug logs | 24 h | n/a | 1 ~ 7 天 |
+
+---
+
+## 10. 风险登记簿（可观测性维度）
+
+| ID | 风险 | 概率 | 影响 | 缓解 |
+| :- | :--- | :- | :- | :--- |
+| RO-01 | 审计 SQLite 损坏 | 低 | 高 | WAL + 异地副本 + 启动 self-check |
+| RO-02 | 哈希链断裂误报 | 低 | 中 | record_id sequence + 双重校验 |
+| RO-03 | OTel 上云数据外泄 | 中 | 高 | 本地默认 + redaction in-process + Provider 端 mTLS |
+| RO-04 | 大流量下 audit 写入瓶颈 | 中 | 中 | 异步 batch commit + WAL；commit lag SLO |
+| RO-05 | Provider 私钥泄漏 | 低 | 极高 | 私钥仅 OS keychain；轮换 90 天；旧记录用旧钥验签 |
+| RO-06 | 截图归档泄漏隐私 | 中 | 高 | AES-256-GCM + 24h TTL + 默认本地 |
+| RO-07 | Tamper detection 阻塞业务 | 中 | 高 | 受控 fork 流程；事件优先告警 |
+| RO-08 | Metrics 指标爆炸（high cardinality） | 中 | 中 | label 白名单；动态 user_id_hash 聚合 |
+
+---
+
+## 11. 参考资料
+
+1. RFC 8785, *JSON Canonicalization Scheme (JCS)*.
+2. OpenTelemetry Specification（traces / metrics / logs）.
+3. NIST AI RMF 1.0 + GenAI Profile NIST AI 600-1.
+4. EU AI Act Article 26（deployer 义务）.
+5. Microsoft Agent Governance Toolkit · NIST AI RMF Alignment.
+6. Anthropic Computer Use System Card §3.x （审计 / 行为可观察性）.
+7. SigStore / Cosign 签名规范.
