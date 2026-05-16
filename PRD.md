@@ -22,7 +22,8 @@
 | [prd/PRD-Capability-Policy.md](./prd/PRD-Capability-Policy.md) | Capability YAML schema / Risk 模型 / Policy Engine |
 | [prd/PRD-Observability-Audit.md](./prd/PRD-Observability-Audit.md) | OTel / Metrics / 哈希链审计 / Evidence Pack |
 | [prd/PRD-LLM-Integration.md](./prd/PRD-LLM-Integration.md) | Provider 抽象 / Prompt 模板 / Function Calling / 本地模型 |
-| [prd/PRD-AI-Tool-Integration.md](./prd/PRD-AI-Tool-Integration.md) | AI 工具集成 — Claude Code / Codex / Gemini / Qwen / Trae / Hermes / OpenClaw / Cursor / Cline / Continue / Aider；MCP / Skill / Subagent / Extension 全套兼容 |
+| [prd/PRD-AI-Tool-Integration.md](./prd/PRD-AI-Tool-Integration.md) | AI 工具集成 — MCP / Skill / Subagent 全套兼容 |
+| [prd/RESEARCH-INSIGHTS-2026.md](./prd/RESEARCH-INSIGHTS-2026.md) | **2026 核心研究增补** — MCP-ITP / GhostEI / HG-IDA* / EU AI Act 落地细节 |
 
 > 任何 PR 修改主 PRD 同时影响子 PRD 时，必须双 PR 同步评审。
 
