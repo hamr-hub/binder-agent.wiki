@@ -1,6 +1,6 @@
 # Capabilities — 能力规范
 
-> Version: v1.0 · 2026-05-14 · 与 Tech-Solution v2.1 §3.2 / §11.1 对齐
+> Version: v1.1 · 2026-05-17 · 与 Tech-Solution v3.1 §3.2 / §11.1 对齐
 
 ---
 
@@ -68,10 +68,10 @@ rate_limit:                              # 选填
 
 | 等级 | 名称 | 例子 | Policy 默认行为 |
 | :--- | :--- | :--- | :--- |
-| R0 | read_only | `device.info`, `screenshot`, `ui_dump` | 自动放行 |
-| R1 | low | `app.launch`, `screen.click` | 自动放行 |
-| R2 | medium | `input.text`, `intent.start (白名单 scheme)` | 首次需要确认；session 内复用 |
-| R3 | high | `app.force_stop`, `device.set_brightness=0` | 每次显式确认 |
+| R0 | read_only | `device.info`, `ui_dump` | 自动放行 |
+| R1 | low | `app.launch`, `device.wake`, `screen.screenshot`, `screen.pull_screenshot` | 自动放行或轻提示 |
+| R2 | medium | `screen.click`, `input.text`, `intent.start (白名单 scheme)` | 首次需要确认；session 内复用 |
+| R3 | high | `app.force_stop`（录制/直播中）, `device.set_brightness=0` | 每次显式确认 |
 | R4 | critical | `data.wipe`, `permission.grant`, `external_message.send_bulk` | 双因素 + 显式输入确认串 + 速率限制 |
 
 ### 3.1 风险升级规则

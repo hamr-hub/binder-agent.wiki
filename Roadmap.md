@@ -1,6 +1,6 @@
 # Roadmap — 阶段性路线图
 
-> Version: v1.0 · 2026-05-14 · 与 PRD v2.1 §9 对齐
+> Version: v1.1 · 2026-05-17 · 与 PRD v3.1 §8 对齐
 
 ---
 
@@ -11,10 +11,10 @@ gantt
     title AI Intent Binder Roadmap
     dateFormat  YYYY-MM-DD
     section Phase 0 — 文档
-    PRD / TS / API 对齐      :done, p0, 2026-05-01, 2026-05-14
+    PRD / TS / API 对齐      :done, p0, 2026-05-01, 2026-05-17
     section Phase 1 — MVP
     Core 状态机 / Schema     :active, p1a, 2026-05-15, 14d
-    Android Adapter 17 项    :p1b, 2026-05-15, 21d
+    Android Adapter 21 项    :p1b, 2026-05-15, 21d
     Browser/Linux/Win/macOS  :p1c, 2026-05-22, 14d
     CLI binderctl            :p1d, 2026-05-22, 7d
     section Phase 2 — Alpha
@@ -33,9 +33,9 @@ gantt
 
 ### Phase 0 — 文档（已完成）
 
-- ✅ `docs/PRD.md` v2.1
-- ✅ `docs/Tech-Solution.md` v2.1
-- ✅ `docs/API-Protocol.md`
+- ✅ `docs/PRD.md` v3.1
+- ✅ `docs/Tech-Solution.md` v3.1
+- ✅ `docs/API-Protocol.md` v1.1
 - ✅ `docs/Threat-Model.md` / `Capabilities.md` / `Observability.md` / `Testing-Strategy.md`
 
 ### Phase 1 — MVP（2-4 周）
@@ -43,7 +43,7 @@ gantt
 | 模块 | 出口 |
 | :--- | :--- |
 | Binder Core | 15 态状态机跑通；Intent Schema + Capability 二次校验 |
-| Android Adapter | 17 项 Capability 真机通过 |
+| Android Adapter | 21 项 Capability 真机通过 |
 | Browser/Linux/Windows/macOS Adapter | 各 5 项关键能力 |
 | CLI | `chat / intent / health / capabilities / audit` |
 | KPI | Intent 准确率 100%；AndroidWorld 子集 ≥ 60% |
@@ -62,7 +62,7 @@ gantt
 
 | 模块 | 出口 |
 | :--- | :--- |
-| Android Host App | Magisk / 系统签名两套通道 |
+| Android Host App | F2 MDM / F3 Shizuku 两套受控通道；不默认发布 Magisk/root |
 | iOS SDK | App Intents 接入 5 项能力 |
 | 安全 | mTLS / 设备注册 / 远端审计 |
 | 基准 | AndroidWorld ≥ 90%；AgentScan 全部 0/10 |
@@ -84,7 +84,7 @@ gantt
 | 依赖 | 阻塞 | 备注 |
 | :--- | :- | :--- |
 | ADB over USB / Wi-Fi | 是 | Phase 1 |
-| Android 8+ (API 26) | 是 | UIAutomator / AccessibilityService |
+| Android 8+ (API 26) | 是 | ADB shell / `uiautomator dump`；F2/F3 检测 Android 17 AAPM |
 | Rust 1.75+ | 是 | workspace |
 | SQLite 3.35+ | 是 | bundled |
 | LLM Provider | 否 | trait 抽象 |
@@ -97,7 +97,7 @@ gantt
 
 | 版本 | 产物 |
 | :--- | :--- |
-| v0.2 | Android 17 项 + Mock + CLI |
+| v0.2 | Android 21 项 + Mock + CLI |
 | v0.3 | Policy + Confirmation + 哈希链 |
 | v0.4 | Linux Adapter 10 项 |
 | v0.5 | Browser + macOS Adapter |

@@ -1,0 +1,62 @@
+meta:
+  task_id: prd-official-source-calibration
+  title: 官方资料校准与 PRD/技术方案更新任务清单
+  generated_from: docs/tasks/prd-official-source-calibration/tech-solution.yaml
+tasks:
+  - id: T1
+    title: 校准主 PRD 与 Android 子 PRD
+    status: done
+    files:
+      - docs/PRD.md
+      - docs/prd/PRD-Android.md
+    acceptance:
+      - Android 范围写为 21 项 capability
+      - Android 17 AAPM 替代未证实或误标的版本表述
+  - id: T2
+    title: 校准合规事实表
+    status: done
+    files:
+      - docs/prd/PRD-Compliance.md
+    acceptance:
+      - EU AI Act Article 50 使用 2026-08-02
+      - NIST AI Agent Standards Initiative 与 AI RMF Core 已映射
+  - id: T3
+    title: 校准 LLM/MCP schema 约束
+    status: done
+    files:
+      - docs/prd/PRD-LLM-Integration.md
+      - docs/prd/PRD-AI-Tool-Integration.md
+      - docs/prd/PRD-Capability-Policy.md
+    acceptance:
+      - OpenAI strict、Anthropic tool name、Gemini ANY、MCP inputSchema 规则明确
+  - id: T4
+    title: 更新技术方案与 API 协议
+    status: done
+    files:
+      - docs/Tech-Solution.md
+      - docs/API-Protocol.md
+      - schemas/intent.schema.json
+    acceptance:
+      - 技术方案包含 ProviderSchemaAdapter、binder-mcp、AAPM Detector、Secret Input、Artifact Writer
+      - Intent schema/API Protocol 包含 Android wake/sleep/unlock/pull_screenshot
+  - id: T5
+    title: 同步索引和路线图
+    status: done
+    files:
+      - docs/Home.md
+      - docs/Roadmap.md
+      - docs/Capabilities.md
+      - docs/Observability.md
+      - docs/Testing-Strategy.md
+      - docs/Threat-Model.md
+      - docs/Compliance-Privacy.md
+      - docs/prd/README.md
+    acceptance:
+      - 文档版本引用更新到 v3.1 / v1.1
+  - id: T6
+    title: 运行一致性检查与测试
+    status: blocked
+    files: []
+    acceptance:
+      - rg 过期文案检查无结果
+      - cargo test 通过（当前被 tuna registry 队列和本地离线缺包阻塞）

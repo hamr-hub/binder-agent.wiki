@@ -1,10 +1,10 @@
 # AI Intent Binder · 产品需求文档（PRD 主纲）
 
-> Version: **v3.0** · 2026-05-14 · Status: **Draft for Review**
+> Version: **v3.1** · 2026-05-17 · Status: **Draft for Review**
 >
 > 本主 PRD 给出产品定位、用户画像、范围、验收总纲、KPI、路线图、风险登记簿。
 > 详细的平台 / 安全 / 合规 / Capability / 可观测性 / LLM 内容已拆分为子 PRD（见 §0 文档导航）。
-> 修订源：HUST AgentScan、AEIA-MN（arXiv 2502.13053）、GhostEI-Bench（ICLR 2026）、HG-IDA\* (ICLR 2026)、MobileSafetyBench、AndroidWorld / OSWorld-Verified 2026 leaderboard、MCPTox / MCP Security 综述（General Analysis 2026-05）、Anthropic Claude 4.6 / 4.7 / Mythos System Card、NIST AI Agent Standards Initiative 2026-02、NIST AI RMF GenAI Profile 2026-04 update、EU AI Act Digital Omnibus 2026-05-07 决议、Google Play Permissions Policy（2026-01-28 生效）、Android 16/17 行为变更等。
+> 修订源：Google Play Accessibility API / Permissions 官方政策、Android Developers Advanced Protection Mode / Android 17 / UI Automator 官方文档、Model Context Protocol 2025-11-25 官方规范、OpenAI / Anthropic / Gemini function-calling 官方文档、NIST AI RMF / AI Agent Standards Initiative、EU AI Act 官方文本与时间线，以及 AgentScan / AEIA-MN / MobileSafetyBench / AndroidWorld 等研究资料。
 
 ---
 
@@ -14,7 +14,7 @@
 
 | 子 PRD | 主题 |
 | :--- | :--- |
-| [prd/PRD-Android.md](./prd/PRD-Android.md) | Android Agent — 政策合规路径、3 种部署形态、17+ Capability、对抗基准 |
+| [prd/PRD-Android.md](./prd/PRD-Android.md) | Android Agent — 政策合规路径、3 种部署形态、21 项 Capability、对抗基准 |
 | [prd/PRD-Desktop.md](./prd/PRD-Desktop.md) | Desktop Agent — Linux / macOS / Windows 形态与 Capability |
 | [prd/PRD-Browser.md](./prd/PRD-Browser.md) | Browser Agent — URL alias / element 白名单 / prompt injection 防御 |
 | [prd/PRD-Security.md](./prd/PRD-Security.md) | 威胁模型 / 7 层防御 / 对抗基准 / 红队 / 供应链 |
@@ -106,14 +106,14 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 
 | 维度 | 范围 |
 | :--- | :--- |
-| 平台 | Linux x86_64/ARM64、Windows x86_64、macOS Apple Silicon、Browser、**Android（17+ Capability）** |
+| 平台 | Linux x86_64/ARM64、Windows x86_64、macOS Apple Silicon、Browser、**Android（21 项 Capability）** |
 | 核心模块 | Intent Schema、Capability Registry、Policy Engine、Execution State Machine（15 态）、SQLite Audit + 哈希链 |
 | LLM | OpenAI / Anthropic / Gemini / OpenAI-兼容（Qwen / DeepSeek / Doubao） |
 | Browser | URL alias 导航、文本验证、已知元素点击 / 填写 |
 | Linux | 系统 / 网络 / 服务 / 进程 / 受限文件读 |
 | Windows | App 打开 / 关闭、UI Inspect、系统信息 |
 | macOS | App 打开 / 关闭、Accessibility 检查、系统信息 |
-| Android | 17 项（详见 [PRD-Android §3.1](./prd/PRD-Android.md)） |
+| Android | 21 项（详见 [PRD-Android §3.1](./prd/PRD-Android.md)，与 `capabilities/android/` 当前清单对齐） |
 | CLI | `binderctl chat / intent / health / capabilities / audit verify\|export / evidence pack` |
 | **AI 工具集成** | `binder-mcp` (stdio MCP server) + 7 家宿主官方 manifest 自动生成（Claude / Codex / Gemini / Qwen / Trae / Cursor / Cline）；Hermes / OpenClaw / Continue / Aider 等 Phase 2 接入；详见 [PRD-AI-Tool-Integration](./prd/PRD-AI-Tool-Integration.md) |
 
@@ -122,11 +122,11 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 | 项 | 原因 | 何时考虑 |
 | :--- | :--- | :--- |
 | iOS 生产控制 | App Intents SDK + 证书 | Phase 3 |
-| Android 通用 a11y app | **Google Play 政策禁止**（2026-01-28 起） | **不计划**（仅 F2/F3 替代路径） |
+| Android 通用 a11y app | Google Play 明确禁止 Accessibility API 被用于自主发起、规划、执行动作或决策 | **不计划**（仅 F1/F2/F3 替代路径） |
 | Linux 通用 X11/Wayland 控制 | 生态碎片化 | Phase 4 |
 | 高风险外部动作（发消息 / 支付） | 需审批流 + 强确认 | Phase 4（默认仍不计划） |
 | 多租户 SaaS | 先单用户跑通 | Phase 4 |
-| MCP server 接入 | tool poisoning / capability attestation 待成熟 | Phase 3，需 [Security §5](./prd/PRD-Security.md) 全套约束 |
+| 消费第三方 MCP server | tool poisoning / capability attestation 待成熟 | Phase 3，需 [Security §5](./prd/PRD-Security.md) 全套约束；Phase 1 仅把 Binder 暴露为受控 MCP server |
 | 本地大模型 | 性能与一致性待验 | Phase 2 |
 
 ### 3.3 非目标（Non-Goals）
@@ -274,12 +274,12 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 
 | 法规 | 状态 | 关键义务 |
 | :--- | :--- | :--- |
-| EU AI Act Article 4（AI Literacy） | 已生效 | 提供操作员手册 |
-| EU AI Act Article 50（透明） | **2026-08-02** | CLI / UI 强制披露 |
-| EU AI Act Annex III 高风险 | **延期至 2027-12-02** | 不主动追求；拒绝注册 high-risk Capability |
-| Google Play | 已生效 2026-01-28 | **不分发 a11y 自动化 app** |
-| Android 17 APM | 2026 Q2 | F1 ADB 不受影响；F3 Shizuku 受限 |
-| NIST AI RMF + GenAI Profile | 持续 | GOVERN / MAP / MEASURE / MANAGE 全覆盖 |
+| EU AI Act Article 4（AI Literacy） | 已于 2025-02-02 适用 | 提供操作员手册与操作员训练材料 |
+| EU AI Act Article 50（透明） | 2026-08-02 起适用 | CLI / UI 首次交互强制披露 |
+| EU AI Act 高风险规则 | 分场景适用；具体适用时间以欧盟官方时间线与 Omnibus 最终文本为准 | Capability Registry 默认拒绝 Annex III 高风险用途；如客户场景触发则进入合规评审 |
+| Google Play Accessibility API | 已生效 | **不分发 a11y 自动化 app**；禁止自主规划/执行类 Accessibility 用法 |
+| Android 17 Advanced Protection Mode | 已有官方 API 与系统约束 | F1 ADB 不依赖 AccessibilityService；F2/F3 必须检测 AAPM 并降级 |
+| NIST AI RMF + AI Agent Standards Initiative | 持续 | GOVERN / MAP / MEASURE / MANAGE 全覆盖；Agent identity / authorization 进入 Phase 3 |
 | 中国《生成式 AI 服务管理暂行办法》 | 已生效 | 公众服务备案 |
 
 ---
@@ -331,10 +331,10 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 
 | 阶段 | 时间 | 核心交付 | 出口标准 |
 | :--- | :--- | :--- | :--- |
-| **Phase 0** | 当前（v3.0 文档周） | PRD 主纲 + 8 子 PRD + Tech-Solution / API-Protocol 对齐 | 三文档评审通过 |
-| **Phase 1** | 2-4 周 | MVP 代码：Core + Browser/Linux/macOS/Windows/Android Adapter (17+) + CLI + Audit + Anthropic/OpenAI/Gemini Provider | KPI §7.1 全达标；AndroidWorld Easy ≥ 60%；adversarial direct ≥ 99% |
+| **Phase 0** | 当前（v3.1 文档周） | PRD 主纲 + 8 子 PRD + Tech-Solution / API-Protocol 对齐 | 三文档评审通过 |
+| **Phase 1** | 2-4 周 | MVP 代码：Core + Browser/Linux/macOS/Windows/Android Adapter (21 Android Capability) + CLI + Audit + Anthropic/OpenAI/Gemini Provider + `binder-mcp` 受控暴露 | KPI §7.1 全达标；AndroidWorld Easy ≥ 60%；adversarial direct ≥ 99% |
 | **Phase 2** | 4-8 周 | Policy Engine 完善、Confirmation UX、Rollback 强化、OTel + Evidence Pack、本地模型、URL alias / element 白名单工具链 | KPI §4.2 Phase 2；EU AI Act Article 50 banner 落地 |
-| **Phase 3** | 8-12 周 | Mobile 强化（F2 MDM）、iOS Alpha、mTLS、设备注册（DID）、Capability attestation、MCP server 受限接入、合规 evidence pack v2 | AndroidWorld ≥ 90%；GhostEI 漏洞率 ≤ 8%；NIST RMF 四功能 evidence 完整 |
+| **Phase 3** | 8-12 周 | Mobile 强化（F2 MDM）、iOS Alpha、mTLS、设备注册（DID）、Capability attestation、第三方 MCP server 受限接入、合规 evidence pack v2 | AndroidWorld ≥ 90%；GhostEI 漏洞率 ≤ 8%；NIST RMF 四功能 evidence 完整 |
 | **Phase 4** | 生产化 | 多租户、远程更新、审批流、安全基线扫描、SOC2/ISO 42001 关键控制 | 通过外部红队；通过合规审计样品包 |
 
 ### 8.1 依赖与假设
@@ -342,7 +342,7 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 | 依赖 | 阻塞 | 备注 |
 | :--- | :- | :--- |
 | ADB over USB / Wi-Fi | 是 | Android F1 模式前置 |
-| Android 8+ (API 26) | 是 | UIAutomator / dumpsys |
+| Android 8+ (API 26) | 是 | ADB shell / `uiautomator dump` / dumpsys；F2 可引入 UI Automator 2.4 instrumentation helper |
 | Rust 1.75+ | 是 | workspace |
 | SQLite 3.35+ | 是 | bundled feature |
 | LLM Provider | 否 | trait 抽象 |
@@ -365,7 +365,7 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 | R-06 | EU AI Act 标准漂移 | 中 | 中 | 季度合规审查；Annex III Capability 注册器拒绝 | 合规组 |
 | R-07 | 多 Provider 行为差异 | 高 | 中 | 三家契约测试 + Provider trait 抽象 + 金丝雀 | LLM 组 |
 | R-08 | 供应链投毒 | 低 | 高 | `cargo deny` + `cargo vet` + Sigstore | DevSecOps |
-| R-09 | MCP tool poisoning（接入时） | 高 | 高 | Phase 3 才接入；description pin + capability attestation | Security 组 |
+| R-09 | MCP tool poisoning（消费第三方 server 时） | 高 | 高 | Phase 1 仅暴露 Binder 工具；Phase 3 才消费第三方 MCP，并启用 description pin + capability attestation | Security 组 |
 | R-10 | 跨平台 Verifier 差异 | 中 | 中 | 统一 `VerifyResult` 协议 + 平台单测 | Core 组 |
 | R-11 | 多模态注入（OCR / 截图） | 高 | 高 | OCR 入 prompt 前 redaction；截图 hash + 长度而非 raw | Security 组 |
 | R-12 | 凭据进入 LLM 上下文 | 低 | 极高 | `secret_ref` 强约束；CI 静态扫描；审计仅写 hash | Core 组 |
@@ -380,7 +380,7 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 | :--- | :--- | :--- |
 | 二进制 | `binderd` / `binderctl` / `binder-host-android` | `bin/` |
 | 库 | 8 crate（core / schemas / llm / rpc / hosts ×4） | `crates/` |
-| Capability YAML | 17+（Phase 1） | `capabilities/` |
+| Capability YAML | Android 21 项 + Desktop / Browser / Common（Phase 1） | `capabilities/` |
 | JSON Schema | Intent / Capability / Audit / 每 Capability 自动生成 | `schemas/` |
 | 主 PRD + 8 子 PRD | 本目录 | `docs/` |
 | 测试集 | 单元 / 契约 / 对抗 / 基准 / 策略 / 合规 | `tests/` |
@@ -410,7 +410,7 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 
 ---
 
-## 附录 B · 参考资料（v3.0 新增）
+## 附录 B · 参考资料（v3.1 官方资料校准）
 
 > 本文与子 PRD 共同维护的最新参考。详细引文在各子 PRD §11。
 
@@ -427,14 +427,13 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 11. General Analysis, *MCP Server Security*, 2026-05-02.
 12. Wire, *Tool Poisoning Mechanism*, 2026-04.
 13. Ferraga et al., *From prompt injections to protocol exploits*, ICT Express 2026.
-14. Anthropic, *Claude Opus 4.6 / 4.7 / Sonnet 4.6 / Mythos System Card*, 2026.
-15. NIST, *AI RMF 1.0 + GenAI Profile NIST AI 600-1*, 2024-07 (updated 2026-04).
-16. NIST CAISI, *AI Agent Standards Initiative*, 2026-02-17.
-17. Microsoft, *Agent Governance Toolkit · NIST AI RMF Alignment*, 2026-07.
-18. EU AI Act Regulation 2024/1689 + Digital Omnibus 2026-05-07 决议.
-19. Google Play, *Permissions and APIs that Access Sensitive Information*, effective 2026-01-28.
-20. Android Developers, *Behavior Changes for Android 16/17*.
-21. Help Net Security, *Google limits Android accessibility API*, 2026-03-19.
+14. Google Play, *Permissions and APIs that Access Sensitive Information* / *Use of the AccessibilityService API*.
+15. Android Developers, *Advanced Protection Mode* / *Android 17 features and APIs* / *UI Automator*.
+16. Model Context Protocol, *Tools specification*, protocol revision 2025-11-25.
+17. OpenAI, *Function calling* / *Structured Outputs* official API docs.
+18. Anthropic, *Define tools* / *Computer use tool* / Claude Code MCP docs.
+19. Google AI / Vertex AI, *Gemini function calling* official docs.
+20. NIST, *AI RMF 1.0* / *AI RMF Core* / *AI Agent Standards Initiative*.
+21. EU, Regulation (EU) 2024/1689 and European Commission AI Act timeline.
 22. OWASP *LLM Top 10 (2025)*.
-23. OSWorld-Verified leaderboard, BenchLM 2026-05.
-24. AgentDojo / InjecAgent / WebArena / VisualWebArena.
+23. AgentDojo / InjecAgent / WebArena / VisualWebArena.

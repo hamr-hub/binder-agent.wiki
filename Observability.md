@@ -1,6 +1,6 @@
 # Observability — 可观测性规范
 
-> Version: v1.0 · 2026-05-14 · 与 Tech-Solution v2.1 §7、PRD v2.1 §5.1 对齐
+> Version: v1.1 · 2026-05-17 · 与 Tech-Solution v3.1 §7、PRD v3.1 §5.1 对齐
 >
 > 参考：OpenTelemetry GenAI Semantic Conventions（草案 2025）
 

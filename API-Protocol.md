@@ -1,5 +1,7 @@
 # AI Intent Binder - 接口协议文档
 
+> Version: v1.1 · 2026-05-17 · 与 `schemas/intent.schema.json` 和 `capabilities/android/` 21 项 Android Capability 对齐。
+
 ## 1. Intent Schema
 
 ### 1.1 Intent JSON Schema
@@ -40,12 +42,21 @@
         "android.screen.click",
         "android.screen.swipe",
         "android.screen.screenshot",
+        "android.screen.pull_screenshot",
         "android.screen.ui_dump",
         "android.ui.click_text",
         "android.screen.drag_and_drop",
         "android.intent.start",
         "android.input.text",
-        "android.key.event"
+        "android.text.input",
+        "android.key.event",
+        "android.device.battery",
+        "android.device.network",
+        "android.device.set_brightness",
+        "android.device.set_volume",
+        "android.device.wake",
+        "android.device.sleep",
+        "android.device.unlock"
       ]
     },
     "target": {

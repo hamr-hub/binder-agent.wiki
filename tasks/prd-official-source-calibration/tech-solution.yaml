@@ -1,0 +1,155 @@
+meta:
+  task_id: prd-official-source-calibration
+  title: 官方资料校准与 PRD/技术方案更新
+  version: v1
+  date: "2026-05-17"
+  platform: docs
+  business_goal: 基于官方资料完善 PRD 内容并形成可执行技术方案
+scope:
+  in_scope:
+    - 校准 Google Play Accessibility API、Android 17 AAPM、UI Automator、MCP、OpenAI/Anthropic/Gemini tools、NIST、EU AI Act 相关内容
+    - 更新 PRD、子 PRD、技术方案、API 协议和 Intent schema
+    - 加固 Android host adapter 的 secret_ref、敏感输入回显与 host artifact 写入边界
+    - 生成机读技术方案与任务清单
+  out_of_scope:
+    - 实现设备端 APK / Android instrumentation helper
+    - 引入新的第三方依赖
+official_sources:
+  - name: Google Play Permissions and APIs that Access Sensitive Information
+    url: https://support.google.com/googleplay/android-developer/answer/9888170
+    usage: Android Accessibility API 合规边界
+  - name: Android Advanced Protection Mode
+    url: https://developer.android.com/privacy-and-security/advanced-protection-mode
+    usage: F2/F3 AAPM 检测与降级
+  - name: Android UI Automator
+    url: https://developer.android.com/training/testing/other-components/ui-automator
+    usage: Android UI 自动化测试能力边界
+  - name: MCP Tools specification
+    url: https://modelcontextprotocol.io/specification/2025-11-25/server/tools
+    usage: binder-mcp tools/list 与 tools/call 契约
+  - name: OpenAI Function calling
+    url: https://platform.openai.com/docs/guides/function-calling
+    usage: strict function schema 与 tool execution flow
+  - name: Anthropic Define tools
+    url: https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/implement-tool-use
+    usage: Anthropic tool name 与 input_schema
+  - name: Gemini Function calling
+    url: https://ai.google.dev/gemini-api/docs/function-calling
+    usage: Gemini functionCallingConfig mode ANY
+  - name: NIST AI RMF Core
+    url: https://airc.nist.gov/airmf-resources/airmf/5-sec-core/
+    usage: Evidence Pack GOVERN/MAP/MEASURE/MANAGE 映射
+  - name: NIST AI Agent Standards Initiative
+    url: https://www.nist.gov/artificial-intelligence/ai-agent-standards-initiative
+    usage: Agent identity / authorization 路线图
+  - name: EU AI Act official timeline
+    url: https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai
+    usage: Article 50 与高风险规则时间线
+ac_file_mapping:
+  - ac: AC-1
+    description: PRD 官方资料与合规事实校准
+    ac_type: docs
+    files:
+      - docs/PRD.md
+      - docs/prd/PRD-Compliance.md
+      - docs/prd/PRD-Android.md
+  - ac: AC-2
+    description: Android 21 项 Capability 与 schema/API 对齐
+    ac_type: code
+    files:
+      - schemas/intent.schema.json
+      - docs/API-Protocol.md
+      - docs/prd/PRD-Android.md
+  - ac: AC-3
+    description: LLM/MCP 官方 tool schema 约束落地
+    ac_type: docs
+    files:
+      - docs/prd/PRD-LLM-Integration.md
+      - docs/prd/PRD-AI-Tool-Integration.md
+      - docs/prd/PRD-Capability-Policy.md
+  - ac: AC-4
+    description: 技术方案形成可执行架构落点
+    ac_type: docs
+    files:
+      - docs/Tech-Solution.md
+  - ac: AC-5
+    description: 入口索引与路线图同步
+    ac_type: docs
+    files:
+      - docs/Home.md
+      - docs/Roadmap.md
+      - docs/Capabilities.md
+      - docs/Observability.md
+      - docs/Testing-Strategy.md
+      - docs/Threat-Model.md
+      - docs/Compliance-Privacy.md
+      - docs/prd/README.md
+file_changes:
+  - path: docs/PRD.md
+    change: modify
+    summary: 主 PRD 更新至 v3.1，校准官方资料、Android 21 项能力、合规时间线与 MCP 范围
+    risk: low
+  - path: docs/prd/PRD-Android.md
+    change: modify
+    summary: Android 子 PRD 更新至 v1.1，改为 Android 17 AAPM 官方约束并补齐 21 项 capability
+    risk: low
+  - path: docs/prd/PRD-Compliance.md
+    change: modify
+    summary: 合规事实表同步 EU AI Act / Google Play / Android 17 / NIST 官方资料
+    risk: low
+  - path: docs/prd/PRD-LLM-Integration.md
+    change: modify
+    summary: 补充 OpenAI strict、Anthropic alias、Gemini ANY、MCP schema 约束
+    risk: low
+  - path: docs/prd/PRD-AI-Tool-Integration.md
+    change: modify
+    summary: 补充 MCP 官方 tools 契约、tool name alias 与审计要求
+    risk: low
+  - path: docs/prd/PRD-Capability-Policy.md
+    change: modify
+    summary: Capability schema 与 provider/MCP alias 规则同步
+    risk: low
+  - path: docs/Tech-Solution.md
+    change: modify
+    summary: 形成官方资料校准后的技术落点，包括 AAPM、binder-mcp、ProviderSchemaAdapter
+    risk: low
+  - path: docs/API-Protocol.md
+    change: modify
+    summary: API 协议 enum 补齐 Android 21 项能力
+    risk: low
+  - path: schemas/intent.schema.json
+    change: modify
+    summary: Intent schema enum 补齐 wake/sleep/unlock/pull_screenshot
+    risk: medium
+  - path: capabilities/android/
+    change: modify
+    summary: Capability schema 与风险元数据对齐实现，修复 Android 平台声明、success_criteria 字段和截图拉取风险等级
+    risk: medium
+  - path: crates/binder-host-android/src/lib.rs
+    change: modify
+    summary: 支持 PIN secret_ref、输入文本结果脱敏、截图拉取 host 路径约束
+    risk: medium
+  - path: docs/tasks/prd-official-source-calibration/
+    change: add
+    summary: 新增机读技术方案与 plan
+    risk: low
+validation:
+  acceptance:
+    - PRD 与技术方案版本一致
+    - Android capability 数量与 `capabilities/android/` 当前 21 项一致
+    - Intent schema 和 API Protocol 包含新增 Android capability
+    - 上一批版本号、上一批 Android 能力数量、未证实的未来 Android 版本表述已清理
+  commands:
+    - rg -n "<stale-version-or-capability-pattern>" docs README.md
+    - cargo fmt
+    - git diff --check
+    - git -C docs diff --check
+    - ruby YAML / JSON parse checks
+    - cargo test --locked
+risks:
+  - level: P1
+    description: 本次同步了 schema enum，可能暴露出已有测试依赖旧 enum
+    mitigation: 运行 cargo test 并检查 IntentValidator 用例
+  - level: P2
+    description: 部分外部宿主工具文档更新频繁
+    mitigation: 保留官方资料索引并要求接入时逐版本校验

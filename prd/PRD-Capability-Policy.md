@@ -1,6 +1,6 @@
 # 子 PRD · Capability 与 Policy Engine
 
-> Version: v1.0 · 2026-05-14 · Status: **Draft**
+> Version: v1.1 · 2026-05-17 · Status: **Draft**
 >
 > 父文档：[../PRD.md](../PRD.md)
 > 关联：[PRD-Security.md](./PRD-Security.md) · [PRD-Compliance.md](./PRD-Compliance.md) · [PRD-Observability-Audit.md](./PRD-Observability-Audit.md)
@@ -347,6 +347,8 @@ overrides:
 - 由 Capability YAML 自动生成 OpenAI / Anthropic / Gemini 三家的 function-calling schema；
 - LLM 端能调用的"函数"集合 = Registry 已加载 Capability；
 - Provider 升级（schema 字段重命名）由 LLM crate 适配层屏蔽。
+- MCP 暴露时保留 canonical Capability ID（如 `android.screen.click`）作为 `intent_type` 参数；Provider 暴露时按各家官方命名约束生成 `_` alias，并在执行前还原。
+- OpenAI strict schema 要求所有 object `additionalProperties:false`，可选字段转为 nullable required；Anthropic tool name 禁止点号；Gemini `ANY` 模式用于强制函数调用。
 
 ### 7.2 Provider trait
 
@@ -403,7 +405,8 @@ trait LlmClient {
 
 1. JSON Schema Draft 2020-12.
 2. *Capability Myths Demolished*, Miller et al.
-3. NIST CAISI, *AI Agent Identity and Authorization Concept Paper*, 2026-02.
+3. NIST, *AI Agent Standards Initiative*, 2026-02-17.
 4. *Breaking the Protocol* (MCP capability attestation), arXiv 2601.17549.
-5. Anthropic, *Claude tool-use spec*; OpenAI *function calling*; Google *Gemini function declarations*.
-6. *AgentDojo* policy decision examples.
+5. Model Context Protocol, *Tools specification*, protocol revision 2025-11-25.
+6. Anthropic, *Define tools*; OpenAI, *Function calling*; Google AI / Vertex AI, *Gemini function calling*.
+7. *AgentDojo* policy decision examples.

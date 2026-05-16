@@ -1,6 +1,6 @@
 # 子 PRD · AI 工具集成（Skill / Subagent / MCP）
 
-> Version: v1.0 · 2026-05-14 · Status: **Draft**
+> Version: v1.1 · 2026-05-17 · Status: **Draft**
 >
 > 父文档：[../PRD.md](../PRD.md)
 > 关联：[PRD-Capability-Policy.md](./PRD-Capability-Policy.md) · [PRD-Security.md](./PRD-Security.md) · [PRD-LLM-Integration.md](./PRD-LLM-Integration.md)
@@ -117,9 +117,9 @@ binder.policy.preview           # 给定 Intent，返回 Policy 决策（不执�
 binder.health                   # 健康 + 当前可用 Adapter
 ```
 
-### 2.2 兼容 OpenAI Responses API 名称约束
+### 2.2 兼容宿主工具命名约束
 
-OpenAI Responses 工具名只允许 `^[a-zA-Z0-9_-]+$`（[Codex Issue #8174](https://github.com/openai/codex/issues/8174)）。`binder-mcp` 默认输出"点号"原始名（MCP spec 允许），同时 publish 一份兼容映射：
+MCP 规范允许 tool name 使用字母、数字、下划线、短横线与点号；OpenAI / Anthropic tool name 官方契约更收敛，要求走 `^[a-zA-Z0-9_-]+$` 风格。`binder-mcp` 默认输出"点号"canonical name（MCP spec 允许），同时 publish 一份兼容映射：
 
 | MCP 标准名 | OpenAI 兼容别名 |
 | :--- | :--- |
@@ -127,7 +127,17 @@ OpenAI Responses 工具名只允许 `^[a-zA-Z0-9_-]+$`（[Codex Issue #8174](htt
 | `binder.capability.list` | `binder_capability_list` |
 | ... | ... |
 
-宿主侧 normalizer（如 Codex 的 sanitizer）会自动转换；但 `binder-mcp` 必须接受任一形式。
+宿主侧 normalizer 会自动转换；但 `binder-mcp` 必须接受任一形式，并在 audit 中保留 `tool_name_original` 与 `tool_name_canonical`。
+
+### 2.2.1 MCP 官方契约落点
+
+| MCP 字段 / 行为 | Binder 要求 |
+| :--- | :--- |
+| `tools/list` | 默认只返回 8 个聚合工具；支持分页与 `list_changed` 通知 |
+| `inputSchema` | 使用 JSON Schema 2020-12；无参数工具使用 `{ "type": "object", "additionalProperties": false }` |
+| `outputSchema` | 对 `binder.policy.preview` / `binder.health` / `binder.capability.describe` 提供结构化输出 |
+| `annotations` | 视为不可信；只有 T0/T1 信任源的 annotations 才可影响 UI 展示，不参与授权 |
+| `tools/call` errors | 协议错误用于未知工具 / malformed request；业务错误放 `isError: true`，给宿主 LLM 自修正 |
 
 ### 2.3 与 Capability ID 命名不冲突
 
@@ -689,13 +699,13 @@ CI gate（每 PR）：
 
 ## 12. 参考资料
 
-1. Anthropic, *Claude Code Custom Tools / MCP / Skills / Subagents docs*（2026 持续更新）.
-2. Anthropic, *Skills 开源 spec*（2025-12 开源；OpenAI 2026 Q1 采纳）.
-3. OpenAI, *Codex MCP 配置参考*；Codex Issue #8174 工具命名兼容.
-4. Google, *Gemini CLI Extensions docs*；blog 2025-10-08.
-5. Alibaba, *Qwen-Agent / Qwen Code MCP 与扩展跨家兼容文档*.
-6. ByteDance, *Trae IDE v1.3.0 MCP + .rules*；trae-community/trae-mcp 仓.
-7. Hermes / OpenClaw 内部 Skill spec（与本仓约定接入）.
+1. Model Context Protocol, *Tools specification*, protocol revision 2025-11-25.
+2. Anthropic, *Claude Code MCP* official docs.
+3. Anthropic, *Define tools* official API docs.
+4. OpenAI, *Function calling* official API docs.
+5. Google AI / Vertex AI, *Gemini function calling* official docs.
+6. Alibaba / Qwen, MCP 与扩展兼容文档（接入时需逐版本校验）.
+7. Trae / Cursor / Cline / Continue 等宿主官方 MCP 文档（接入时需逐版本校验）.
 8. *MCP Server Security: Threat Model and Controls*, General Analysis 2026-05.
 9. *Breaking the Protocol: AttestMCP*, arXiv 2601.17549.
 10. *Tool Poisoning: How MCP Tool Descriptions Hijack Agents*, Wire 2026-04.

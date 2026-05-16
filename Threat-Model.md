@@ -1,6 +1,6 @@
 # Threat Model — AI Intent Binder
 
-> Version: v1.0 · 2026-05-14 · 与 PRD v2.1 §6 对齐
+> Version: v1.1 · 2026-05-17 · 与 PRD v3.1 §6 对齐
 >
 > 来源：HUST AgentScan《From Assistants to Adversaries》(arXiv:2505.12981, 2025) · OWASP LLM Top 10 (2025) · NIST AI-RMF GenAI Profile · MCP Security Whitepaper · ODU《A Survey of Prompt Injection Attacks》(2026)
 

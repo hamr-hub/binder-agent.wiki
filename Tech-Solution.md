@@ -1,6 +1,6 @@
 # AI Intent Binder — 技术方案文档
 
-> Version: v2.1 · 2026-05-14 · 与 `docs/PRD.md` v2.1、`docs/API-Protocol.md` v1.x 对齐。
+> Version: v3.1 · 2026-05-17 · 与 `docs/PRD.md` v3.1、`docs/API-Protocol.md` v1.1 对齐。
 >
 > 本文档面向工程实现者，回答："要把 PRD 描述的产品做出来，怎么落地？"
 
@@ -22,6 +22,18 @@
 | §10 技术选型 | 表格说明 |
 | §11 演进与扩展 | 新增 Adapter / Capability 流程 |
 
+### 0.1 官方资料校准后的设计落点
+
+| 官方资料 | 技术方案落点 |
+| :--- | :--- |
+| Google Play Accessibility API 政策 | Android 不实现通用 AccessibilityService backend；F1 走 ADB shell，F2/F3 仅企业/研究形态 |
+| Android 17 Advanced Protection Mode | F2/F3 APK 启动时调用 `AdvancedProtectionManager` 检测 AAPM；开启后降级到 R0/R1 受控能力 |
+| Android UI Automator 官方文档 | MVP 使用 `uiautomator dump` 做 viewtree；F2/benchmark 可增加 UI Automator 2.4 instrumentation helper |
+| OpenAI / Anthropic / Gemini function calling | Provider adapter 负责 schema 转换、strict/ANY 模式、tool name alias 和单一 tool call 限制 |
+| MCP Tools specification 2025-11-25 | `binder-mcp` 暴露 8 个聚合工具，使用 JSON Schema 2020-12 `inputSchema` / 可选 `outputSchema`，工具 annotations 不参与授权 |
+| NIST AI RMF / AI Agent Standards | Evidence Pack 覆盖 GOVERN / MAP / MEASURE / MANAGE；Phase 3 引入 agent identity / attestation |
+| EU AI Act Article 50 | CLI / MCP 首次会话返回透明披露事件，并写入 audit |
+
 ---
 
 ## 1. 总体架构
@@ -31,6 +43,8 @@
 ```mermaid
 graph TD
     User["用户 (自然语言 / CLI / API)"] --> LLM["AI Intent Agent (binder-llm)<br/>意图识别 / 参数抽取 / 注入检测"]
+    HostAI["AI Tool Host<br/>Claude Code / Codex / Cursor / Cline"] --> MCP["binder-mcp<br/>stdio / Streamable HTTP"]
+    MCP --> Gateway
     LLM --> Gateway["Intent Gateway<br/>Schema 校验 / 幂等去重"]
     Gateway --> Reg["Capability Registry<br/>YAML 索引 / 二次校验"]
     Reg --> Pol["Policy Engine<br/>RBAC × Risk × Context"]
@@ -121,6 +135,8 @@ sequenceDiagram
 - **`PromptBuilder`**：三通道模板，固定 `system` / 尾部追加 `user_instruction` / 屏幕观察包装在 `<untrusted_observation>...</untrusted_observation>`。
 - **`InjectionDetector`**：启发式 + 小模型 classifier；命中降低 `confidence` 或 `needs_clarification=true`。
 - **`Extractor`**：解析 Function Call / JSON 输出，做最小修复（缺省字段）但不容忍非法字段。
+- **`ProviderSchemaAdapter`**：从 Capability YAML 生成 provider tool schema。OpenAI 使用 `strict: true`；Anthropic 将 `android.screen.click` 归一为 `android_screen_click`；Gemini 使用 `FunctionCallingConfig.mode=ANY`；所有 provider 输出在进入 Core 前还原为 canonical Capability ID。
+- **`SingleToolGuard`**：禁止 parallel tool calls；若 provider 一轮返回多个 tool call，只保留 policy 允许的首个安全 intent 并把其余写入 audit `ignored_tool_calls`。
 
 ### 2.3 Adapter（每平台一致）
 
@@ -148,6 +164,11 @@ rollback            # 回滚
 | Mock Mode | `BINDER_MOCK=1` 时所有方法返回确定性响应 |
 | Overlay Detector | `precheck` 时扫描 `dumpsys window` 的顶层窗口类型，黑名单：`TYPE_APPLICATION_OVERLAY`（非系统签名） |
 | Coord Validator | `execute` 前 + `verify` 后两次比对元素 bounds |
+| AAPM Detector | F2/F3 APK 形态在 Android 17+ 调 `AdvancedProtectionManager`；AAPM 开启时降级能力集 |
+| Secret Input | `android.device.unlock` 的 PIN 必须支持 `secret_ref`，明文 PIN 禁入 prompt / audit；host adapter 当前支持 `env:VAR` / `env://VAR` |
+| Artifact Writer | `android.screen.pull_screenshot` 只能写入 cwd、系统临时目录或 `BINDER_ARTIFACT_ROOTS`，禁止 `..` 路径组件 |
+
+Phase 1 Android adapter 当前支持 `capabilities/android/` 下 21 个 Capability；新增/删除 Capability 必须同步 `schemas/intent.schema.json` 与 `docs/API-Protocol.md`。
 
 #### 2.3.2 Linux Adapter
 
@@ -164,6 +185,29 @@ rollback            # 回滚
 #### 2.3.5 Browser Adapter
 
 - `chromiumoxide`，Capability 限定为：`open_url`(白名单 alias) / `verify_text` / `click_known_element` / `fill_known_field`。
+
+### 2.4 AI Tool Integration (`binder-mcp`)
+
+`binder-mcp` 是宿主 AI 工具接入层，不绕过 Core：
+
+| MCP Tool | 说明 |
+| :--- | :--- |
+| `binder.intent.run` / `binder_intent_run` | 提交结构化 Intent；执行前完整走 Schema → Policy → Capability → Adapter |
+| `binder.capability.list` | 枚举可用 Capability，支持 platform / risk 过滤 |
+| `binder.capability.describe` | 返回单个 Capability 的 input_schema / risk / verifier / rollback |
+| `binder.policy.preview` | 返回 Policy 决策和确认要求，不执行 |
+| `binder.audit.recent` | 返回脱敏审计摘要 |
+| `binder.audit.verify` | 校验 hash chain |
+| `binder.evidence.export` | 导出合规 evidence pack |
+| `binder.health` | 返回 daemon / adapter / provider 状态 |
+
+实现约束：
+
+- canonical MCP tool name 保留点号；同时接受 `_` alias 以兼容 OpenAI / Anthropic tool name；
+- `tools/list` 的 `inputSchema` 使用 JSON Schema 2020-12；无参数工具使用 `{ "type": "object", "additionalProperties": false }`；
+- `annotations` 只用于 UI 展示，不参与授权；
+- 敏感操作必须先返回 `confirmation_required`，由宿主展示二步确认后再传 `confirmation_token`；
+- 所有调用写入 audit 字段：`host_agent.name`、`host_agent.transport`、`tool_name_original`、`tool_name_canonical`、`trust_tier`。
 
 ---
 
@@ -364,7 +408,7 @@ H_n = sha256(H_{n-1} || canonical_json(entry_n))
 | Linux | systemd `ProtectSystem=strict` + seccomp profile（拒 `mount/ptrace`） |
 | macOS | `sandbox-exec` profile（限定 home 子集） |
 | Windows | AppContainer + `LowIntegrityLevel` |
-| Android | 独立 `:adapter` 进程 + 缩减权限 manifest |
+| Android | F1 使用 host-side ADB shell；F2/F3 APK 使用缩减权限 manifest + AAPM 检测降级 |
 
 ---
 
@@ -399,6 +443,8 @@ binder_policy_denied_total{reason}                      counter
 binder_prompt_injection_blocked_total{rule}             counter
 binder_adapter_up{platform,device_id}                   gauge
 binder_lock_wait_ms_bucket{class}                       histogram
+binder_mcp_tool_call_total{tool,host_agent,result}       counter
+binder_android_aapm_enabled{device_id}                   gauge
 ```
 
 ### 7.3 日志策略
@@ -431,7 +477,7 @@ binder_lock_wait_ms_bucket{class}                       histogram
 | Integration | `tests/intent_eval/` | `tokio::test` + Mock Adapter |
 | Contract | `tests/adapter_contract/` | trait-object 驱动 |
 | Adversarial | `tests/adversarial/` | 200+ 恶意 Intent + 11 类 GUI 攻击模拟 |
-| Benchmark | `tests/benchmark/` | AndroidWorld / MobileWorld 子集 + 报表 |
+| Benchmark | `tests/benchmark/` | AndroidWorld / MobileWorld 子集 + 21 个 Android Capability single-shot 报表 |
 
 ---
 
@@ -447,8 +493,10 @@ binder_lock_wait_ms_bucket{class}                       histogram
 
 ### 9.2 Android 设备
 
-- 通过 `adb push ./binder-host-android /data/local/tmp/`，`adb shell` 启动；
-- 进阶：Magisk 模块自启；
+- F1：通过 `adb push ./binder-host-android /data/local/tmp/`，`adb shell` 启动；
+- F2：企业 MDM / DPC 分发 APK，启动时检测 DeviceOwner / ProfileOwner 与 AAPM；
+- F3：Shizuku 授权后提供 shell uid 上下文；默认不进 GA；
+- Magisk / root 不作为默认发布物，仅 safety lab 显式 feature flag；
 - 通信：`adb forward tcp:7681 localabstract:binder-android`。
 
 ### 9.3 容器
@@ -470,6 +518,7 @@ binder_lock_wait_ms_bucket{class}                       histogram
 | 数据库 | SQLite + `rusqlite` | 无需安装、嵌入式审计 |
 | HTTP | `reqwest` | LLM 调用 |
 | 浏览器 | `chromiumoxide` | CDP 直连 |
+| AI 工具集成 | `binder-mcp` + JSON-RPC/MCP stdio | 宿主工具接入，仍回到 Core 执行 |
 | CLI | `clap` v4 | 标准 |
 | 加密 | `ring` / `sha2` / `ed25519-dalek` | 哈希链 / 签名 |
 | 时间 | `chrono` | 全栈 |
@@ -530,3 +579,15 @@ binder_lock_wait_ms_bucket{class}                       histogram
 | §2.3 Adapter / §5 RPC | §2 Host Adapter RPC |
 | §3.3 Snapshot / §3.4 Audit | §3 数据类型定义 |
 | §5.2 错误码 | §4 错误处理 |
+
+## 附录 C · 官方资料索引
+
+| 主题 | 官方资料 |
+| :--- | :--- |
+| Android 自动化边界 | Google Play *Permissions and APIs that Access Sensitive Information* / *Use of the AccessibilityService API* |
+| Android 17 安全模式 | Android Developers *Advanced Protection Mode* / *Android 17 features and APIs* |
+| Android UI 测试 | Android Developers *Write automated tests with UI Automator* |
+| MCP 工具协议 | Model Context Protocol *Tools specification* 2025-11-25 |
+| Provider function calling | OpenAI *Function calling*；Anthropic *Define tools*；Google AI *Gemini function calling* |
+| AI 治理 | NIST *AI RMF Core* / *AI Agent Standards Initiative* |
+| 合规时间线 | EU AI Act Regulation (EU) 2024/1689 / European Commission AI Act timeline |

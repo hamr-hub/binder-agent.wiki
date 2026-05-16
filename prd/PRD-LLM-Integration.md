@@ -1,6 +1,6 @@
 # 子 PRD · LLM 集成
 
-> Version: v1.0 · 2026-05-14 · Status: **Draft**
+> Version: v1.1 · 2026-05-17 · Status: **Draft**
 >
 > 父文档：[../PRD.md](../PRD.md)
 > 关联：[PRD-Capability-Policy.md](./PRD-Capability-Policy.md) · [PRD-Security.md](./PRD-Security.md) · [PRD-Compliance.md](./PRD-Compliance.md)
@@ -18,18 +18,27 @@
 4. **Provider-Side Tool Calling 可选**：能用原生 function calling 时优先；不能时用 prompt-engineered JSON mode。
 5. **隔离失败**：单次 Provider 调用失败不影响 daemon；fallback / circuit breaker 内置。
 
+### 0.1 官方契约约束
+
+| 来源 | 对本项目的约束 |
+| :--- | :--- |
+| OpenAI Function Calling / Structured Outputs | Provider adapter 必须优先使用 `strict: true`；object schema 必须 `additionalProperties:false`，可选字段用 `type: ["string","null"]` 等显式 nullable 表达 |
+| Anthropic Tool Use | 工具名须满足 `^[a-zA-Z0-9_-]{1,64}$`；Capability ID 中的 `.` 必须在 Anthropic provider 层转为 `_` 别名 |
+| Gemini Function Calling | `FunctionCallingConfig.mode=ANY` 用于强制函数调用；Gemini 的函数名支持字母、数字、下划线、点、短横线，但仍统一走 alias normalizer |
+| MCP Tools | MCP canonical tool name 可保留 `.`，`inputSchema` 默认 JSON Schema 2020-12；工具 annotations 不可信，必须经过本地 trust tier 判断 |
+
 ---
 
 ## 1. 支持矩阵
 
 | Provider | 模式 | 状态 | 备注 |
 | :--- | :--- | :--- | :--- |
-| **Anthropic Claude** (Opus 4.x / Sonnet 4.x / Mythos) | function calling | Phase 1 | 推荐；Computer Use 已内置 prompt injection classifier |
-| **OpenAI** (GPT-5.x / GPT-5 Codex) | function calling (strict) | Phase 1 | 兼容 OSS / 第三方代理 |
-| **Google Gemini** (1.5/2.x Pro/Ultra) | function declarations | Phase 1 | tool config = `ANY` 模式更稳 |
-| **Qwen / 智谱 / DeepSeek** | OpenAI 兼容 | Phase 1 | 中国境内首选 |
-| **Ollama / llama.cpp** (Llama 3.3 / Qwen3 / DeepSeek-V3.x) | JSON mode + function calling | Phase 2 | 本地部署 |
-| **Doubao / Kimi K2.x / MiniMax** | OpenAI 兼容 | Phase 2 | 中国云模型 |
+| **Anthropic Claude** | tool use | Phase 1 | 使用 `input_schema`；Capability ID 通过 `_` alias 暴露 |
+| **OpenAI** | function calling (strict) | Phase 1 | 使用 Responses / function calling；强制 strict schema |
+| **Google Gemini** | function declarations | Phase 1 | `functionCallingConfig.mode=ANY`；返回函数调用后由应用执行 |
+| **Qwen / 智谱 / DeepSeek** | OpenAI 兼容 | Phase 1 | 中国境内首选；必须通过同一 contract test |
+| **Ollama / llama.cpp** | JSON mode + function calling | Phase 2 | 本地部署；不支持 strict tools 时走 constrained JSON fallback |
+| **Doubao / Kimi / MiniMax** | OpenAI 兼容 | Phase 2 | 中国云模型 |
 | **vLLM / LMDeploy 自托管** | OpenAI 兼容 | Phase 2 | 私有化 |
 | **Bedrock / Vertex / Azure OpenAI** | 各家 SDK | Phase 3 | 企业云 |
 
@@ -157,7 +166,7 @@ session.scope = {scope_list}
 ```jsonc
 {
   "tools": [{
-    "name": "android.screen.click",
+    "name": "android_screen_click",
     "description": "...",
     "input_schema": { /* Capability.input_schema */ }
   }, ...],
@@ -166,6 +175,7 @@ session.scope = {scope_list}
 ```
 
 - 强制 `tool_choice = any` 防止模型回退自然语言；
+- `.` → `_` 的 alias 由 provider adapter 处理，执行前还原为 canonical Capability ID；
 - `disable_parallel_tool_use: true`（每个 Intent 单一 capability 调用）。
 
 ### 4.2 OpenAI Tools (strict)
@@ -184,7 +194,7 @@ session.scope = {scope_list}
 }
 ```
 
-- `strict: true` 强约束 schema；
+- `strict: true` 强约束 schema；所有 object 必须 `additionalProperties:false`，所有属性列入 `required`，可选值用 nullable 表达；
 - name 转义后由 normalizer 还原为 `android.screen.click`。
 
 ### 4.3 Gemini Function Declarations
@@ -195,6 +205,9 @@ session.scope = {scope_list}
   "toolConfig": { "functionCallingConfig": { "mode": "ANY" } }
 }
 ```
+
+- `mode=ANY` 要求模型返回函数调用；如果需要允许自然语言澄清，切换到 `VALIDATED` / `AUTO` 并由 Intent Gateway 阻断执行。
+- Gemini 3 函数调用返回 `id` 时，后续 function response 必须带回同一 `id`。
 
 ### 4.4 OpenAI 兼容（Qwen / Doubao / Ollama）
 
@@ -377,11 +390,11 @@ constrained_decoding = "outlines"     # 强约束 JSON
 
 ## 12. 参考资料
 
-1. Anthropic, *Tool use & strict input schemas*, 2026.
-2. OpenAI, *Function calling strict mode*.
-3. Google, *Gemini function declarations*.
-4. *Outlines / XGrammar / Constrained decoding*（结构化输出库）.
-5. *MobileSafetyBench SCoT prompting*, arXiv 2410.17520v3.
-6. Ollama / llama.cpp / vLLM / LMDeploy 文档.
-7. Anthropic Computer Use System Card §4 prompt injection classifier.
+1. Anthropic, *Define tools* / *Computer use tool* official docs.
+2. OpenAI, *Function calling* / *Structured Outputs* official docs.
+3. Google AI / Vertex AI, *Gemini function calling* official docs.
+4. Model Context Protocol, *Tools specification*, protocol revision 2025-11-25.
+5. *Outlines / XGrammar / Constrained decoding*（结构化输出库）.
+6. *MobileSafetyBench SCoT prompting*, arXiv 2410.17520v3.
+7. Ollama / llama.cpp / vLLM / LMDeploy 文档.
 8. OWASP LLM Top 10 (2025).

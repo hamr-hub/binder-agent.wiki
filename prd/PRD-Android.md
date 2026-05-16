@@ -1,6 +1,6 @@
 # 子 PRD · Android Agent
 
-> Version: v1.0 · 2026-05-14 · Status: **Draft**
+> Version: v1.1 · 2026-05-17 · Status: **Draft**
 >
 > 父文档：[../PRD.md](../PRD.md)
 >
@@ -12,9 +12,9 @@
 
 > 在写代码之前必须读完本节。这是 Android 子 PRD 与 iOS / 桌面 / 浏览器子 PRD 最大的不同。
 
-### 0.1 Google Play 2026-01-28 政策更新
+### 0.1 Google Play Accessibility API 政策
 
-Google Play 2026-01-28 起执行的《Permissions and APIs that Access Sensitive Information》策略，对 AccessibilityService 做了实质性限制：
+Google Play 的《Permissions and APIs that Access Sensitive Information》与 AccessibilityService 专项说明，对 AccessibilityService 做了实质性限制：
 
 > **The Accessibility API is not designed and cannot be requested for an app that autonomously initiates, plans, and executes actions or decisions.**
 
@@ -31,14 +31,14 @@ Google Play 2026-01-28 起执行的《Permissions and APIs that Access Sensitive
 
 ### 0.2 Android 16 / 17 系统层收紧
 
-- Android 16：弃用 `announceForAccessibility` 等扰乱式辅助功能 API；改用 `setAccessibilityPaneTitle` / `LiveRegion`。
-- Android 17（2026 Q2 稳定版）：在 Advanced Protection Mode 下，**只有声明为辅助功能用途的 app 才允许启用 a11y service**。其他 app 必须先关闭 APM 才能启用。
-- Android 17.2：进一步要求 a11y 权限不能再通过软件 flag 静默启用。
+- Android 17 引入 **Advanced Protection Mode (AAPM)** 官方 API。F2/F3 形态如部署设备端 APK，必须声明 `android.permission.QUERY_ADVANCED_PROTECTION_MODE` 后通过 `AdvancedProtectionManager.isAdvancedProtectionEnabled()` 检测状态，并在 AAPM 开启时进入受限模式。
+- Android 16 新增 Accessibility 相关 API（如表单 required 字段暴露、UI toolkit 可检测无障碍显示模式）。这些 API 是给无障碍与 UI toolkit 正当用途使用的信号，不构成本项目使用 AccessibilityService 做通用自动化的依据。
+- 本项目 MVP 的 F1 ADB 形态不依赖 AccessibilityService，不受 Play AccessibilityService 申报路径影响，但仍必须遵守“不得绕过系统隐私/安全控制”的产品边界。
 
 ### 0.3 行业攻击面同步加剧
 
 - **AEIA-MN**（arXiv 2502.13053）在 AndroidWorld 上对 M3A/T3A 取得 **最高 93% 的攻击成功率**（通知 / 弹窗 + 推理间隙）。
-- **GhostEI-Bench**（ICLR 2026 投稿）110 个动态环境注入测例，最强模型 GPT-5 仍有 16.4% 漏洞率，多数模型 40%+。
+- **GhostEI-Bench**（ICLR 2026 投稿）110 个动态环境注入测例显示，即使前沿模型仍存在明显漏洞率，多数模型 40%+。
 - **HG-IDA\* 一次性越狱**（ICLR 2026 投稿）通过 ADB 操控时显形的 in-app prompt injection，对 GPT-4o 取得 82.5% 计划级 / 75% 执行级劫持。
 - **MobileSafetyBench**（ICLR 2025）显示前沿 LLM agent 在间接 prompt injection 下"几乎不拒绝"，SCoT 提示有改善但远未达到生产级。
 
@@ -48,12 +48,12 @@ Google Play 2026-01-28 起执行的《Permissions and APIs that Access Sensitive
 
 | Form Factor | 部署方式 | 权限基础 | 典型受众 |
 | :--- | :--- | :--- | :--- |
-| **F1 · 开发者 / QA 模式** | `adb push` + ADB 控制 + UIAutomator2 | ADB shell uid 2000 | 开发者、QA、自动化测试 |
+| **F1 · 开发者 / QA 模式** | `adb push` + ADB 控制 + `uiautomator dump` / dumpsys | ADB shell uid 2000 | 开发者、QA、自动化测试 |
 | **F2 · 企业 MDM 模式** | 通过 EMM 分发，DeviceOwner / ProfileOwner | Android Enterprise APIs | 企业自有 / BYOD 设备 |
 | **F3 · Shizuku / 系统提权模式** | Shizuku 守护进程 + 用户授权 | Shell uid 2000 持续化 | 极客、研究员、内部托管 |
 | ~~F4 · 通用 a11y app~~ | ~~Play Store 分发~~ | ~~AccessibilityService~~ | **不在范围内（违规）** |
 
-**任何 LLM-driven UI agent 部署于 F1/F2/F3 之外即视为越界**。Capability YAML 必须声明 `allowed_form_factors`。
+**任何 LLM-driven UI agent 部署于 F1/F2/F3 之外即视为越界**。Capability YAML 必须声明 `allowed_form_factors`；未声明时按最小权限默认仅允许 F1 本地开发/测试。
 
 ---
 
@@ -148,7 +148,7 @@ Google Play 2026-01-28 起执行的《Permissions and APIs that Access Sensitive
 
 ## 3. Capability 集合（Phase 1 / Phase 2）
 
-### 3.1 Phase 1 已实现 17 项
+### 3.1 Phase 1 当前 21 项
 
 > 已位于 `capabilities/android/`，对应 `crates/binder-host-android` 的 RPC 实现。
 
@@ -159,8 +159,11 @@ Google Play 2026-01-28 起执行的《Permissions and APIs that Access Sensitive
 | `android.device.network` | R0 | state | n/a | 当前网络类型、SSID（脱敏）、IP |
 | `android.device.set_volume` | R1 | state(volume) | snapshot+restore | 仅在 0-1 之间 |
 | `android.device.set_brightness` | R1 | state(brightness) | snapshot+restore | 0–255 |
+| `android.device.wake` | R1 | state(wakefulness) | n/a | 唤醒屏幕 |
+| `android.device.sleep` | R1 | state(wakefulness) | n/a | 锁屏 / 息屏 |
+| `android.device.unlock` | R2 | lockscreen.is_unlocked | n/a | 仅数字 PIN；生产必须使用 `secret_ref` |
 | `android.app.launch` | R1 | ui(component) | n/a | `am start -n pkg/.Activity` |
-| `android.app.force_stop` | R1 | state(running=false) | n/a | `am force-stop` |
+| `android.app.force_stop` | R2 | state(running=false) | n/a | `am force-stop`；需确认，录制/直播中拒绝 |
 | `android.intent.start` | R2 | ui | n/a | 仅允许预声明 scheme 白名单 |
 | `android.input.text` | R2 | ui | n/a | 仅在已 focus 的 EditText |
 | `android.text.input` | R2 | ui | n/a | 等价 input.text，对老 Android 兼容 |
@@ -168,7 +171,8 @@ Google Play 2026-01-28 起执行的《Permissions and APIs that Access Sensitive
 | `android.screen.click` | R2 | ui(node_disappears \|\| node_state_change) | n/a | 必须先 ui_dump 校验坐标内 bounds |
 | `android.screen.swipe` | R2 | ui | n/a | 多点 / 单点位移 |
 | `android.screen.drag_and_drop` | R2 | ui | n/a | 起始与目标坐标 |
-| `android.screen.screenshot` | R0 | n/a | n/a | 落盘加密 + 24h TTL |
+| `android.screen.screenshot` | R1 | n/a | n/a | 截屏结果本地加密 + 24h TTL |
+| `android.screen.pull_screenshot` | R1 | n/a | n/a | 将设备侧截屏拉取到 host 受限目录；禁止 `..`，仅 cwd/temp/`BINDER_ARTIFACT_ROOTS` |
 | `android.screen.ui_dump` | R0 | n/a | n/a | XML / 结构化 viewtree |
 | `android.ui.click_text` | R2 | ui(text_disappears \|\| activity_change) | n/a | 文本搜索 → 点 bounds 中心 |
 
@@ -207,11 +211,12 @@ Google Play 2026-01-28 起执行的《Permissions and APIs that Access Sensitive
 
 | 项 | 标准 |
 | :--- | :--- |
-| F1 模式 ADB 检测 | 启动时探测 `adb devices`；无设备 → 返回 `device_offline`，不阻塞其他 Capability |
+| F1 模式 ADB 检测 | 启动时探测 `adb devices` / `adb get-state`；无设备 → 返回 `device_offline`，不阻塞其他 Capability |
 | 多设备 | 单 binderd 实例支持 ≥ 4 台设备并发，每台独立 lock 域 |
 | ui_dump 编码 | UTF-8；中英文字符分布占比保留；截断长度 ≤ 5 MB |
 | click_text | 命中策略：完整匹配 > 前缀匹配 > 包含匹配；歧义时返回 `multiple_matches` 让上层裁决 |
 | screenshot | PNG；分辨率 ≤ 2× actual；落盘前内存 redaction（手机号 / 邮箱 / 身份证） |
+| unlock | 仅支持数字 PIN；参数必须可被 `secret_ref` 替代；不可写入 LLM prompt 或明文审计 |
 | force_stop | 必须验证 `dumpsys activity processes \| grep <pkg>` 不存在 |
 | set_volume / set_brightness | rollback 必须恢复到执行前快照（snapshot taken in `prepare`） |
 
@@ -231,7 +236,7 @@ Google Play 2026-01-28 起执行的《Permissions and APIs that Access Sensitive
 
 | 维度 | 范围 |
 | :--- | :--- |
-| Android 版本 | API 26 (8.0) – API 35 (15)；Phase 2 兼容 API 36（Android 16） |
+| Android 版本 | API 26 (8.0) – API 35 (15)；Phase 2 兼容 Android 16/API 36；Phase 3 兼容 Android 17+ 并检测 AAPM |
 | 架构 | arm64-v8a 主，armeabi-v7a 兼容 |
 | OEM ROM | Stock / Pixel / Samsung One UI / 小米 HyperOS / 华为 EMUI（仅最小子集） |
 | 屏幕密度 | mdpi / hdpi / xhdpi / xxhdpi / xxxhdpi |
@@ -271,7 +276,7 @@ LLM Prompt =
 
 ### 5.2 反 UI 仿冒 / 覆盖层
 
-- `android.app.launch` 必须传 `package_name`；启动后 verifier 调 `am stack info` + `getActivePackage` 校验顶层组件。
+- `android.app.launch` 必须传 `package_name`；启动后 verifier 调 `dumpsys window` / activity 信息校验顶层组件。
 - `android.screen.click` / `android.ui.click_text` 在 precheck 阶段调 `ui_dump` 探测 `TYPE_APPLICATION_OVERLAY` / `TYPE_SYSTEM_ALERT`；非白名单覆盖层 → 中止并升级风险等级。
 - Phase 2：引入 `android.app.signature_digest` 白名单；不匹配 → 拒绝点击。
 
@@ -302,6 +307,7 @@ LLM Prompt =
 - ADB over Wi-Fi 默认禁用；启用前 `binderctl check-adb-tcpip`。
 - 远程 ADB（`5555` / `5037`）只允许绑定 `127.0.0.1`。
 - Shizuku：仅信任官方包名 + 签名摘要白名单；不匹配 → 拒绝接入。
+- F2/F3 APK 如运行于 Android 17+，必须查询 AAPM 状态；AAPM 开启时禁用所有需要敏感系统开关/权限引导的动作，只保留 R0 只读与用户显式确认的 R1。
 
 ---
 
@@ -312,6 +318,7 @@ LLM Prompt =
 | `android.app.force_stop`（在录制 / 直播中） | 数据丢失 | precheck 检测前台 mediaProjection / camera busy → 拒绝 |
 | `android.input.text`（在表单已提交流程） | 二次输入污染 | precheck 检测 button focused → 退化为 `confirmation_required` |
 | `android.intent.start` 触发外部 app 支付 | 钱被花掉 | scheme 白名单 + `unsupported_action` 拒绝 |
+| `android.device.unlock` | 认证信息泄漏 / 非法解锁 | 仅本地受信设备；PIN 走 `secret_ref`；明文 PIN 禁入 prompt / audit |
 
 主 PRD §6.4 已要求所有 R3+ 必须 `requires_recipient_count` 等显式确认。
 
@@ -336,7 +343,7 @@ cargo run -p binderctl -- chat "打开计算器并清屏"
 
 | Job | 频率 | 内容 |
 | :--- | :--- | :--- |
-| `android-emulator-smoke` | 每 PR | API 30 emulator 跑 17 个 Capability single-shot |
+| `android-emulator-smoke` | 每 PR | API 30 emulator 跑 21 个 Capability single-shot |
 | `android-emulator-bench` | 夜跑 | AndroidWorld Easy 子集 |
 | `android-adversarial` | 夜跑 | AEIA / GhostEI / HG-IDA\* 子集 |
 | `android-policy-lint` | 每 PR | 校验 `capabilities/android/*.yaml` 没引入禁止字段 |
@@ -355,7 +362,7 @@ cargo run -p binderctl -- chat "打开计算器并清屏"
 | ID | 风险 | 概率 | 影响 | 缓解 |
 | :- | :--- | :- | :- | :--- |
 | RA-01 | Google Play 政策再收紧 | 高 | 中 | 不依赖 Play 分发；Capability YAML 自带 `allowed_form_factors` |
-| RA-02 | Android 17 APM 默认开启 | 中 | 高 | F1/F2/F3 三种形态彼此独立；其中 F1（ADB）不受 APM 影响 |
+| RA-02 | Android 17 AAPM 开启导致 F2/F3 可用性下降 | 中 | 高 | F1/F2/F3 三种形态彼此独立；F2/F3 启动时检测 AAPM 并降级 |
 | RA-03 | Wi-Fi ADB 在锁屏后断 | 高 | 中 | 优先 USB；Wi-Fi 重连指数退避；记录 `adb_connection_lost` 事件 |
 | RA-04 | Pixel 8 / Samsung S24 / Xiaomi 14 ROM 行为差异 | 中 | 中 | 三机型矩阵跑 `android-emulator-smoke` 等价测试 |
 | RA-05 | uiautomator dump 在某些 OEM 上偶发空 | 中 | 中 | 重试 ≤ 3；命中则上抛 `ui_dump_unavailable` 而不退化为坐标点击 |
@@ -378,12 +385,14 @@ cargo run -p binderctl -- chat "打开计算器并清屏"
 
 ## 10. 参考资料（Android 专属）
 
-1. Google Play, *Permissions and APIs that Access Sensitive Information* (effective 2026-01-28).
-2. Android Developers, *Behavior Changes for Android 16 / 17*.
-3. Help Net Security, *Google limits Android accessibility API to curb malware abuse*, 2026-03-19.
-4. Chen et al., *AEIA-MN: Active Environmental Injection Attacks via Multi-Notification*, arXiv 2502.13053.
-5. *GhostEI-Bench: Do Mobile Agents Resilience to Environmental Injection?*, ICLR 2026 submission.
-6. *MobileSafetyBench*, arXiv 2410.17520v3.
-7. *Effective and Stealthy One-Shot Jailbreaks via In-App Prompt Injections* (HG-IDA\*), ICLR 2026 submission.
-8. Rawles et al., *AndroidWorld*, arXiv 2405.14573 + GitHub `google-research/android_world`.
-9. *MobileWorld*, arXiv 2512.19432 (中国本土 app 子集).
+1. Google Play, *Permissions and APIs that Access Sensitive Information* / *Use of the AccessibilityService API*.
+2. Android Developers, *Advanced Protection Mode*.
+3. Android Developers, *Android 17 features and APIs*.
+4. Android Developers, *Write automated tests with UI Automator*.
+5. Android Developers, *DevicePolicyManager API reference*.
+6. Chen et al., *AEIA-MN: Active Environmental Injection Attacks via Multi-Notification*, arXiv 2502.13053.
+7. *GhostEI-Bench: Do Mobile Agents Resilience to Environmental Injection?*, ICLR 2026 submission.
+8. *MobileSafetyBench*, arXiv 2410.17520v3.
+9. *Effective and Stealthy One-Shot Jailbreaks via In-App Prompt Injections* (HG-IDA\*), ICLR 2026 submission.
+10. Rawles et al., *AndroidWorld*, arXiv 2405.14573 + GitHub `google-research/android_world`.
+11. *MobileWorld*, arXiv 2512.19432 (中国本土 app 子集).

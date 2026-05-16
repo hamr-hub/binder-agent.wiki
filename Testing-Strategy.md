@@ -1,6 +1,6 @@
 # Testing Strategy — 测试策略
 
-> Version: v1.0 · 2026-05-14 · 与 PRD v2.1 §8、Tech-Solution v2.1 §8 对齐
+> Version: v1.1 · 2026-05-17 · 与 PRD v3.1 §7、Tech-Solution v3.1 §8 对齐
 
 ---
 

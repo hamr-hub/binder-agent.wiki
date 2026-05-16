@@ -1,6 +1,6 @@
 # Compliance & Privacy — 合规与隐私
 
-> Version: v1.0 · 2026-05-14 · 与 PRD v2.1 §7 对齐
+> Version: v1.1 · 2026-05-17 · 与 PRD v3.1 §6.3 对齐
 >
 > 参考：GDPR / 个人信息保护法（中国）/ NIST AI-RMF / ISO 27001 / SOC2
 

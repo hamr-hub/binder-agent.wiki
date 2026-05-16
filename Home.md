@@ -42,8 +42,8 @@
 
 | 维度 | 状态 |
 | :--- | :--- |
-| 文档版本 | PRD v2.1 / Tech-Solution v2.1 |
-| Phase | Phase 1（MVP，Android 17 项 Capability 已落地） |
+| 文档版本 | PRD v3.1 / Tech-Solution v3.1 / API-Protocol v1.1 |
+| Phase | Phase 1（MVP，Android 21 项 Capability 已落地） |
 | CI | `cargo test` / `cargo clippy` / `cargo deny` |
 | 基准 | AndroidWorld 子集（30）、MobileWorld 子集（20）、AgentScan 11 类、对抗集 200+ |
 

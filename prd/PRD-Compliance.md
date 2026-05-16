@@ -1,11 +1,11 @@
 # 子 PRD · 合规与隐私
 
-> Version: v1.0 · 2026-05-14 · Status: **Draft**
+> Version: v1.1 · 2026-05-17 · Status: **Draft**
 >
 > 父文档：[../PRD.md](../PRD.md)
 > 关联：[PRD-Security.md](./PRD-Security.md) · [PRD-Android.md](./PRD-Android.md) · [PRD-Browser.md](./PRD-Browser.md)
 >
-> 本文统一管理 AI Intent Binder 涉及的合规义务、隐私设计、数据生命周期与跨境约束。要点：**EU AI Act 已部分生效；Google Play 2026-01-28 限制 a11y 自动化；NIST AI Agent Standards Initiative 已启动；中国《个保法》《数据安全法》/《生成式 AI 服务管理暂行办法》仍持续执行**。
+> 本文统一管理 AI Intent Binder 涉及的合规义务、隐私设计、数据生命周期与跨境约束。要点：**EU AI Act 已部分生效；Google Play 明确禁止 Accessibility API 被用于自主规划/执行类自动化；Android 17 AAPM 已有官方 API；NIST AI Agent Standards Initiative 已启动；中国《个保法》《数据安全法》/《生成式 AI 服务管理暂行办法》仍持续执行**。
 
 ---
 
@@ -16,13 +16,13 @@
 | **EU AI Act**（2024/1689）Article 4（AI Literacy）| **已生效** | 2025-02-02 起 | 部署者必须确保操作员对 AI 系统有"足够素养"，本项目须提供操作员手册与训练材料 |
 | EU AI Act Article 5（禁止性用途）| 已生效 | 2025-02-02 | 不得用于操控、社评分、生物特征识别等；本项目 Capability 必须排除这些用途 |
 | EU AI Act Article 50（透明义务）| 即将生效 | **2026-08-02** | "AI 与用户交互"必须对用户披露；本项目 CLI / UX 必须显式标注 |
-| EU AI Act Annex III 高风险 | 延期 | **2027-12-02**（Digital Omnibus 2026-05-07 决议）| 若用于关键基础设施 / 雇佣 / 移民 / 司法等场景须满足全套义务 |
-| EU AI Act Annex I 嵌入产品 | 延期 | **2028-08-02** | 暂不计划 |
-| EU AI Act 水印框架 | 即将生效 | **2026-12-02** binding | 生成内容必须可水印；与本项目仅当 LLM 用于内容输出时相关 |
-| **Google Play** Permissions/Sensitive APIs | **已生效** | 2026-01-28 | a11y 不可用于 LLM 自动化代办；详见 [PRD-Android.md §0](./PRD-Android.md) |
-| **Android 16 / 17** | 持续 | 16 已发；17 2026 Q2 稳定 | a11y API 深度收紧；APM 默认开启时进一步限制 |
+| EU AI Act Annex III 高风险用途 | 按场景适用 | 以欧盟官方时间线与 Omnibus 最终文本为准 | 若用于关键基础设施 / 雇佣 / 移民 / 司法等场景须满足全套义务；本项目默认拒绝 |
+| EU AI Act 嵌入受管制产品的高风险系统 | 按场景适用 | 以欧盟官方时间线与 Omnibus 最终文本为准 | 暂不计划 |
+| EU AI Act AI 生成内容透明义务 | 即将生效 | **2026-08-02** | 与本项目仅当 LLM 用于内容输出/发布时相关 |
+| **Google Play** Permissions/Sensitive APIs | **已生效** | — | Accessibility API 不可用于自主发起、规划、执行动作或决策；详见 [PRD-Android.md §0](./PRD-Android.md) |
+| **Android 17 Advanced Protection Mode** | 持续 | Android 17 | F2/F3 APK 必须检测 AAPM 并降级；F1 ADB 不依赖 AccessibilityService |
 | **NIST AI Agent Standards Initiative** | 进行中 | 2026-02-17 启动 | 鼓励 capability attestation / agent identity；本项目应跟随 |
-| **NIST AI RMF 1.0 + GenAI Profile** | 持续 | 2024-07 + 2026-04 更新 | GOVERN / MAP / MEASURE / MANAGE 四功能须可演示 |
+| **NIST AI RMF 1.0 + GenAI Profile** | 持续 | AI RMF 1.0 + NIST AI 600-1 | GOVERN / MAP / MEASURE / MANAGE 四功能须可演示 |
 | **中国《生成式 AI 服务管理暂行办法》** | 已生效 | 2023-08 | 对面向公众的 GenAI 服务有备案要求 |
 | **中国《个人信息保护法》（PIPL）** | 持续 | — | 跨境数据评估、最小必要、删除权 |
 | **中国《数据安全法》（DSL）** | 持续 | — | 重要数据本地化 |
@@ -106,11 +106,11 @@
 
 ## 5. Google Play / Mobile Platform 合规
 
-### 5.1 Google Play 2026-01-28
+### 5.1 Google Play Accessibility API
 
 详见 [PRD-Android.md §0.1](./PRD-Android.md)。本子 PRD 仅声明：
 
-- **任何打包为消费 app 的 Android Adapter 都不得通过 Google Play 分发**。
+- **任何打包为消费 app 的 Android Adapter 都不得通过 Google Play 分发**，尤其不得把 AccessibilityService 包装成“AI 自动代办/自动点击”能力。
 - 内部企业分发（F2 MDM）走 Google Play Managed Google Play 或 EMM 的 private app；不向公众开放。
 - F1 / F3 形态的 binary 不分发为 Android app（用 ADB / Shizuku 形态分发）。
 
@@ -198,7 +198,7 @@ iOS 版本暂不计划；当 Phase 3 引入时：
 
 ---
 
-## 8. 内容标注与水印（EU AI Act 2026-12-02）
+## 8. 内容标注与 AI 生成内容透明义务（EU AI Act 2026-08-02）
 
 > 与本项目相关性较弱：项目自身不生成"原创内容"，但当 LLM 用于摘要 / 邮件草稿等场景：
 
@@ -248,12 +248,11 @@ iOS 版本暂不计划；当 Phase 3 引入时：
 ## 11. 参考资料
 
 1. EU AI Act, Regulation (EU) 2024/1689, *Artificial Intelligence Act*.
-2. *EU AI Act Service Desk · Timeline*.
-3. CSA, *EU AI Act High-Risk Deadline*, 2026-03-14.
-4. Enzai, *EU AI Act High-Risk Deadlines Extended (Digital Omnibus 2026-05-07)*.
-5. NIST AI 600-1, *AI RMF GenAI Profile*, 2024-07 / 2026-04 update.
-6. NIST CAISI, *AI Agent Standards Initiative*, 2026-02-17.
-7. Microsoft, *Agent Governance Toolkit · NIST AI RMF Alignment*.
-8. Google Play, *Permissions and APIs that Access Sensitive Information*, effective 2026-01-28.
-9. China CAC, *《生成式人工智能服务管理暂行办法》*, 2023.
-10. PIPL, DSL（中国）；GDPR；CCPA / CPRA；SOC2 / ISO 42001 控制框架。
+2. European Commission, *AI Act* official application timeline.
+3. European Commission, *Transparency obligations under the AI Act* consultation / Code of Practice materials.
+4. NIST, *AI RMF 1.0* and *AI RMF Core*.
+5. NIST, *AI Agent Standards Initiative*, created 2026-02-17.
+6. Google Play, *Permissions and APIs that Access Sensitive Information* / *Use of the AccessibilityService API*.
+7. Android Developers, *Advanced Protection Mode*.
+8. China CAC, *《生成式人工智能服务管理暂行办法》*, 2023.
+9. PIPL, DSL（中国）；GDPR；CCPA / CPRA；SOC2 / ISO 42001 控制框架。
