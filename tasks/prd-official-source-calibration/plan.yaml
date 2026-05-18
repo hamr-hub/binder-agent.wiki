@@ -55,8 +55,9 @@ tasks:
       - 文档版本引用更新到 v3.1 / v1.1
   - id: T6
     title: 运行一致性检查与测试
-    status: blocked
+    status: done
     files: []
     acceptance:
       - rg 过期文案检查无结果
-      - cargo test 通过（当前被 tuna registry 队列和本地离线缺包阻塞）
+      - cargo test 通过（使用 tuna sparse registry 避免 git index 队列阻塞）
+      - cargo clippy --all-targets -- -D warnings 通过
