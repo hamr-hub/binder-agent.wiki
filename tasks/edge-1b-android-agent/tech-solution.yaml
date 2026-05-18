@@ -1,0 +1,395 @@
+meta:
+  task_id: edge-1b-android-agent
+  title: 端侧 1B 战术智能体与 AI Intent Binder 协同
+  version: v1
+  date: "2026-05-18"
+  platform: docs
+  business_goal: 将项目定位为云端规划、端侧战术执行与 Binder 安全执行协同的数字具身智能 Runtime
+scope:
+  in_scope:
+    - 输出项目定位、PRD 和技术方案
+    - 定义 MissionPlan、ObservationPack、TacticalDecision、ExperienceRecord 的后续落地模型
+    - 规划多步 Mission 执行状态机和 TacticalAgent 抽象
+    - 接入端侧 1B 本地模型 sidecar，并生成自我进化候选适配器包
+    - 规划 Android F1 ADB 模式下的数字具身任务闭环
+    - 保持现有 Intent-only、Capability、Policy、Verifier、Rollback、Audit 安全边界
+  out_of_scope:
+    - 本次直接实现 Rust 代码
+    - Google Play 通用 AccessibilityService 自动化 app
+    - 默认启用短信、电话、支付、联系人写入或绕过锁屏类高风险能力
+    - MVP 阶段端侧 QLoRA 在线训练
+research_sources:
+  platform_official:
+    - name: Google Play Accessibility API policy
+      url: https://support.google.com/googleplay/android-developer/answer/10964491
+      usage: 确认通用 AccessibilityService 自主自动化不进入产品路线
+    - name: Android UI Automator
+      url: https://developer.android.com/training/testing/other-components/ui-automator
+      usage: Phase 2 instrumentation helper 与更稳定 UI 测试能力
+    - name: Android Debug Bridge
+      url: https://developer.android.com/tools/adb
+      usage: MVP ADB Host Adapter 能力边界
+    - name: Android Advanced Protection Mode
+      url: https://developer.android.com/privacy-and-security/advanced-protection-mode
+      usage: F2/F3 APK 形态安全模式检测与降级
+  benchmarks_and_safety:
+    - name: AndroidWorld
+      url: https://github.com/google-research/android_world
+      usage: Android 多步任务基准与自定义 agent 接入方式
+    - name: MobileSafetyBench
+      url: https://mobilesafetybench.github.io/
+      usage: 移动端安全任务和间接 prompt injection 场景
+  gui_agents:
+    - name: Mobile-Agent-v3
+      url: https://arxiv.org/abs/2508.15144
+      usage: 自演化 GUI 轨迹生成、验证闭环和 AndroidWorld 最新框架参考
+    - name: D-Artemis
+      url: https://huggingface.co/papers/2509.21799
+      usage: 预执行一致性检查、动作纠正和执行后反思参考
+    - name: Ferret-UI Lite
+      url: https://www.emergentmind.com/papers/2509.26539
+      usage: 小型端侧 GUI Agent 的数据混合、RL 和部署取舍参考
+    - name: Mobile-Agent-v2
+      url: https://arxiv.org/abs/2406.01014
+      usage: Planner/Decision/Reflection 多 agent 分工
+    - name: AutoDroid
+      url: https://arxiv.org/abs/2308.15272
+      usage: 功能感知 UI 表示、探索记忆、查询优化
+    - name: SeeClick
+      url: https://arxiv.org/abs/2401.10935
+      usage: GUI grounding 与截图 fallback
+    - name: AppAgentX
+      url: https://appagentx.github.io/
+      usage: 轨迹三元组、链式记忆和技能演进
+    - name: UI-TARS Desktop
+      url: https://github.com/bytedance/UI-TARS-desktop
+      usage: 本地 GUI Agent、视觉反馈和隐私友好形态参考
+  local_inference:
+    - name: Qwen3 Technical Report
+      url: https://arxiv.org/abs/2505.09388
+      usage: 端侧 0.6B/1.7B 文本战术主干选择
+    - name: Gemma 3n model overview
+      url: https://ai.google.dev/gemma/docs/gemma-3n
+      usage: Phase 3 多模态端侧路线参考
+    - name: llama.cpp server
+      url: https://www.mintlify.com/ggml-org/llama.cpp/inference/server
+      usage: OpenAI-compatible 本地模型 sidecar 协议
+    - name: llama.cpp Android docs
+      url: https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
+      usage: Phase 2 本地 1B sidecar 首选
+    - name: MLC LLM Android docs
+      url: https://llm.mlc.ai/docs/deploy/android.html
+      usage: Phase 3 设备端 APK 模型集成候选
+    - name: ExecuTorch Android docs
+      url: https://docs.pytorch.org/executorch/stable/using-executorch-android.html
+      usage: Phase 3+ PyTorch 移动端候选
+    - name: ONNX Runtime QNN Execution Provider
+      url: https://onnxruntime.ai/docs/execution-providers/QNN-ExecutionProvider.html
+      usage: Snapdragon/QNN 专用小模型加速候选
+  android_intent_to_action:
+    - name: Droidrun / Mobilerun
+      url: https://github.com/droidrun/droidrun
+      usage: 自然语言移动控制、多 LLM、planning、trace/debug 体验参考
+    - name: MadeAgents MobileUse
+      url: https://github.com/MadeAgents/mobile-use
+      usage: ADB 实机控制、层级反思、主动探索、AndroidWorld/AndroidLab 接入参考
+    - name: minitap mobile-use
+      url: https://github.com/minitap-ai/mobile-use
+      usage: UI-aware automation 和 AndroidWorld 工程化参考
+    - name: DroidAgent
+      url: https://github.com/coinse/droidagent
+      usage: Intent-driven GUI testing 与 UIAutomator2 脚本生成参考
+    - name: mobile-next Mobile MCP
+      url: https://github.com/mobile-next/mobile-mcp
+      usage: MCP server 暴露移动自动化能力的边界参考
+    - name: Mobile MCP Framework
+      url: https://github.com/Mobile-MCP/Mobile-MCP
+      usage: Android Intent-based discovery 和第三方能力声明参考
+    - name: Appium UiAutomator2 Driver
+      url: https://appium.github.io/appium.io/docs/en/drivers/android-uiautomator2/
+      usage: 成熟 Android 自动化 backend 与兼容导出参考
+    - name: Maestro
+      url: https://docs.maestro.dev/
+      usage: YAML flow 与 QA/CI 脚本互转参考
+    - name: Mobly
+      url: https://source.android.google.cn/docs/core/tests/mobly
+      usage: Host-driven 多设备 E2E 与 custom snippet APK 参考
+    - name: Android Intents and Intent Filters
+      url: https://developer.android.com/guide/components/intents-filters
+      usage: 显式 Intent、组件边界和隐式 Intent 安全风险参考
+  command_architecture:
+    - name: Summary of the Joint All-Domain Command and Control Strategy
+      url: https://media.defense.gov/2022/Mar/17/2002958406/-1/-1/1/SUMMARY-OF-THE-JOINT-ALL-DOMAIN-COMMAND-AND-CONTROL-STRATEGY.pdf
+      usage: 分层指挥、跨域连接、数据驱动决策和弹性执行参考
+    - name: Army Mission Command ADP 6-0
+      url: https://armypubs.army.mil/epubs/DR_pubs/DR_a/ARN34403-ADP_6-0-000-WEB-3.pdf
+      usage: 指挥官意图、任务式命令、授权下放和纪律性主动性参考
+    - name: DoD Data Strategy
+      url: https://media.defense.gov/2020/Oct/08/2002514180/-1/-1/0/DOD-DATA-STRATEGY.PDF
+      usage: VAULTIS 数据治理原则映射到 Observation/Audit/Experience
+    - name: DoD Zero Trust Strategy
+      url: https://dodcio.defense.gov/Portals/0/Documents/Library/DoD-ZTStrategy.pdf
+      usage: 不默认信任 agent、host、device、network，持续校验
+    - name: DoD Responsible AI Strategy and Implementation Pathway
+      url: https://www.ai.mil/docs/RAI_Strategy_and_Implementation_Pathway_6-21-22.pdf
+      usage: traceable、reliable、governable 映射到 Policy/Verifier/Audit/Rollback
+    - name: NIST AI Risk Management Framework
+      url: https://www.nist.gov/itl/ai-risk-management-framework
+      usage: Govern/Map/Measure/Manage 风险闭环
+implementation_decisions:
+  android_control:
+    chosen: ADB + uiautomator dump as MVP, optional AndroidX UI Automator instrumentation helper in Phase 2
+    rejected:
+      - 通用 AccessibilityService 自动化 app
+      - 原始 shell/ADB 暴露给模型
+  agent_architecture:
+    chosen: Mission Planner + TacticalAgent + Binder Runtime + Reflection/Experience
+    rejected:
+      - 单体 VLM 每步直接控制屏幕
+  ui_representation:
+    chosen: UI tree/node graph first, screenshot/OCR/grounding fallback
+    rejected:
+      - 纯截图 VLM
+      - 纯坐标 action
+  local_model:
+    chosen: LocalHttpTacticalAgent with llama.cpp/OpenAI-compatible sidecar first; model backbone is Qwen3-1.7B with Qwen3-0.6B fallback
+    rejected:
+      - MVP 直接端侧 QLoRA 在线训练
+      - 首版直接接复杂 NPU/QNN LLM runtime
+  learning_loop:
+    chosen: Experience-first JSONL + failure-first replay + pending-review LoRA/Skill Adapter candidate package
+    rejected:
+      - MVP 端侧在线微调
+  intent_to_action_android:
+    chosen: Binder as safety substrate beneath mobile agents, exposing Mission-level MCP/API instead of raw Android actions
+    rejected:
+      - 直接复制 Droidrun/MobileUse 的通用动作空间
+      - 直接信任第三方 Mobile-MCP tool discovery
+      - 向外部 LLM 暴露 android.screen.click/android.input.text 等底层 R2 能力
+  deterministic_testing_bridge:
+    chosen: MissionPlan import/export with Maestro and UIAutomator2 skeletons
+    rejected:
+      - 重新实现完整 Appium/Maestro 替代品
+  command_architecture:
+    chosen: Mission Intent Contract + Authority Delegation Lease + Mission OODA State + Mission Data Fabric + Degraded Modes
+    rejected:
+      - 云端 Planner 下发逐坐标脚本
+      - TacticalAgent 在无租约或超 scope 情况下自主执行
+      - 把 observation/experience 当作不可治理的 debug trace
+positioning:
+  one_liner: AI Intent Binder 是端云协同智能体的 Intent-to-Action 安全执行底座
+  target_architecture:
+    cloud_planner: 自然语言理解、任务分解、复杂异常重规划
+    tactical_agent: 端侧 UI 状态理解、下一步 Binder Intent 决策、异常处理
+    binder_runtime: Schema、Capability、Policy、Execution FSM、Verifier、Rollback、Audit
+    host_adapter: Android/Browser/Desktop 原生能力执行
+ac_file_mapping:
+  - ac: AC-1
+    description: 明确项目定位：云端规划 + 端侧战术 + Binder 安全执行
+    ac_type: docs
+    files:
+      - docs/tasks/edge-1b-android-agent/PROJECT-POSITIONING.md
+  - ac: AC-2
+    description: 输出端侧战术智能体 PRD
+    ac_type: docs
+    files:
+      - docs/tasks/edge-1b-android-agent/PRD.md
+  - ac: AC-3
+    description: 输出可落地技术方案与机读计划
+    ac_type: docs
+    files:
+      - docs/tasks/edge-1b-android-agent/tech-solution.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.yaml
+      - docs/tasks/edge-1b-android-agent/plan.yaml
+  - ac: AC-4
+    description: 定义 MissionPlan / MissionStep / ExperienceRecord schema
+    ac_type: code
+    files:
+      - schemas/mission-plan.schema.json
+      - crates/binder-schemas/src/mission.rs
+      - crates/binder-schemas/src/lib.rs
+  - ac: AC-5
+    description: 支持多步 Mission 执行状态机
+    ac_type: code
+    files:
+      - crates/binder-core/src/execution/mission.rs
+      - crates/binder-core/src/execution/state_machine.rs
+      - crates/binder-core/src/execution/planner.rs
+      - crates/binder-core/src/execution.rs
+  - ac: AC-6
+    description: 支持 TacticalAgent 抽象与规则基线
+    ac_type: code
+    files:
+      - crates/binder-llm/src/tactical.rs
+      - crates/binder-llm/src/client.rs
+      - crates/binder-llm/src/lib.rs
+  - ac: AC-7
+    description: 支持 Observation Pack 与 Experience Store
+    ac_type: code
+    files:
+      - crates/binder-core/src/observation.rs
+      - crates/binder-core/src/experience.rs
+      - crates/binder-core/src/audit/logger.rs
+  - ac: AC-8
+    description: Android Host 支持更稳定 UI 观测与异常返回
+    ac_type: code
+    files:
+      - crates/binder-host-android/src/lib.rs
+      - capabilities/android/android.app.signature_digest.yaml
+  - ac: AC-9
+    description: CLI/RPC 支持 mission 入口、状态查询和导出
+    ac_type: code
+    files:
+      - crates/binder-rpc/src/lib.rs
+      - bin/binderd/src/main.rs
+      - bin/binderctl/src/main.rs
+  - ac: AC-10
+    description: 增加 Mission / Tactical / AndroidWorld 测试
+    ac_type: code
+    files:
+      - tests/mission/
+      - crates/binder-core/tests/mission.rs
+      - crates/binder-host-android/tests/e2e.rs
+  - ac: AC-11
+    description: 支持端侧 1B 本地模型 sidecar 和自我进化候选适配器包
+    ac_type: code
+    files:
+      - crates/binder-llm/src/tactical.rs
+      - crates/binder-core/src/evolution.rs
+      - crates/binder-schemas/src/evolution.rs
+      - config/local-model.example.toml
+      - docs/tasks/edge-1b-android-agent/MODEL-BACKBONE-RESEARCH.md
+file_changes:
+  - path: docs/tasks/edge-1b-android-agent/PROJECT-POSITIONING.md
+    change: add
+    summary: 新增项目定位文档，将 Binder 定位为端云协同数字具身智能的安全执行底座
+    risk: low
+  - path: docs/tasks/edge-1b-android-agent/RESEARCH-COMPARISON.md
+    change: add
+    summary: 新增外部资料检索、方案对比和最优实现路线
+    risk: low
+  - path: docs/tasks/edge-1b-android-agent/COMMAND-ARCHITECTURE-VALIDATION.md
+    change: add
+    summary: 新增指挥体系视角下的先进性验证与架构补充
+    risk: low
+  - path: docs/tasks/edge-1b-android-agent/ACCEPTANCE-CRITERIA.md
+    change: add
+    summary: 新增基于 PRD 的验收标准、发布门禁和建议验收命令
+    risk: low
+  - path: docs/tasks/edge-1b-android-agent/PRD.md
+    change: add
+    summary: 新增端侧 1B 战术智能体与 Binder 协同 PRD
+    risk: low
+  - path: docs/tasks/edge-1b-android-agent/tech-solution.md
+    change: add
+    summary: 新增可落地技术方案，覆盖 MissionPlan、多步执行、TacticalAgent、Observation/Experience 和 Android 增强
+    risk: low
+  - path: docs/tasks/edge-1b-android-agent/tech-solution.yaml
+    change: add
+    summary: 新增机读技术方案
+    risk: low
+  - path: docs/tasks/edge-1b-android-agent/plan.yaml
+    change: add
+    summary: 新增后续实施任务清单
+    risk: low
+future_file_changes:
+  - path: schemas/experience-record.schema.json
+    change: add
+    summary: ExperienceRecord JSON Schema
+    risk: medium
+  - path: schemas/mission-plan.schema.json
+    change: add
+    summary: MissionPlan JSON Schema
+    risk: medium
+  - path: schemas/capability.schema.json
+    change: modify
+    summary: 扩展 Capability Manifest v2，补充 allowed_form_factors 和 android_security
+    risk: high
+  - path: crates/binder-schemas/src/mission.rs
+    change: add
+    summary: MissionPlan、MissionStep、ObservationPack、TacticalDecision、ExperienceRecord 类型定义
+    risk: medium
+  - path: crates/binder-schemas/src/action_ir.rs
+    change: add
+    summary: Action IR 定义与 Intent 映射基础类型
+    risk: medium
+  - path: crates/binder-schemas/src/authority.rs
+    change: add
+    summary: AuthorityLease、AuthorityIssuer、AuthorityDelegate 类型定义
+    risk: medium
+  - path: crates/binder-schemas/src/capability.rs
+    change: modify
+    summary: Capability Manifest v2 Rust 类型扩展
+    risk: high
+  - path: crates/binder-core/src/execution/mission.rs
+    change: add
+    summary: MissionOrchestrator、MissionState、MissionOodaState、MissionMode
+    risk: high
+  - path: crates/binder-core/src/policy/authority.rs
+    change: add
+    summary: 授权租约校验、撤销和审计关联
+    risk: high
+  - path: crates/binder-core/src/data_governance.rs
+    change: add
+    summary: DataClassification、RetentionPolicy、training_eligibility 数据治理
+    risk: medium
+  - path: crates/binder-host-android/src/ui_dump.rs
+    change: add
+    summary: 结构化 UiNode 解析与 TargetResolution
+    risk: medium
+  - path: crates/binder-host-android/src/observation.rs
+    change: add
+    summary: Android ObservationPack 采集、activity/window/overlay 摘要
+    risk: medium
+  - path: crates/binder-host-android/src/backend.rs
+    change: add
+    summary: AndroidBackend trait，支持 ADB/UIAutomatorHelper/Shizuku/MDM backend 演进
+    risk: high
+  - path: crates/binder-host-android/src/adb_backend.rs
+    change: add
+    summary: 将当前 ADB 实现收敛到 AdbBackend
+    risk: high
+  - path: crates/binder-core/src/mission_codegen.rs
+    change: add
+    summary: MissionPlan 与 Maestro/UIAutomator2/DroidAgent 报告互转
+    risk: medium
+  - path: crates/binder-llm/src/tactical.rs
+    change: add
+    summary: TacticalAgent trait、RuleBasedTacticalAgent、CloudFallbackTacticalAgent
+    risk: medium
+  - path: crates/binder-core/src/observation.rs
+    change: add
+    summary: Android/Browser/Desktop observation pack 采集与脱敏
+    risk: medium
+  - path: crates/binder-core/src/experience.rs
+    change: add
+    summary: 轨迹与失败样本记录、JSONL 导出
+    risk: medium
+  - path: crates/binder-rpc/src/lib.rs
+    change: modify
+    summary: 新增 run_mission、mission_status、cancel_mission、export_experience RPC
+    risk: medium
+validation:
+  acceptance:
+    - 资料对比覆盖平台政策、Android 自动化、GUI Agent 架构、端侧推理、安全评测、MCP/Android Intent 能力化、传统测试工具链和公开指挥体系资料
+    - 文档明确区分 Cloud Planner、TacticalAgent、Binder Runtime 和 Host Adapter 职责
+    - PRD 明确 MVP 范围、非目标、用户流程、功能需求、NFR 和成功指标
+    - 技术方案包含 AC 到文件映射、数据模型、状态机、安全、灰度、审计、验证方案、资料驱动的实现决策、安卓设备操控专项路线和指挥体系映射
+    - 验收标准覆盖 P0/P1/P2，且包含通过标准和验证方式
+    - 机读 YAML 可被 YAML 解析器加载
+  commands:
+    - ruby -e "require 'yaml'; YAML.load_file('docs/tasks/edge-1b-android-agent/tech-solution.yaml'); YAML.load_file('docs/tasks/edge-1b-android-agent/plan.yaml')"
+    - git diff --check
+risks:
+  - level: P0
+    description: 端侧 TacticalAgent 被误认为拥有直接执行权
+    mitigation: 所有文档和后续代码均要求 TacticalAgent 只能输出 Binder Intent
+  - level: P0
+    description: Android 通用 Accessibility 自动化合规边界被突破
+    mitigation: 继续坚持 F1 ADB、F2 MDM、F3 Shizuku；不做 Play 通用 a11y app
+  - level: P1
+    description: 多步 Mission 状态机会显著增加 Core 复杂度
+    mitigation: MVP 只做线性步骤与规则 TacticalAgent，DAG 和本地模型后置
+  - level: P1
+    description: 经验轨迹可能包含隐私信息
+    mitigation: 默认本地保存、脱敏导出、云端上传关闭

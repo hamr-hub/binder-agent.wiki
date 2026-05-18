@@ -15,6 +15,7 @@
 | 子 PRD | 主题 |
 | :--- | :--- |
 | [prd/PRD-Android.md](./prd/PRD-Android.md) | Android Agent — 政策合规路径、3 种部署形态、21 项 Capability、对抗基准 |
+| [prd/PRD-iOS.md](./prd/PRD-iOS.md) | iOS / iPadOS Agent — App Intents / Shortcuts 边界、iPad Pro (M5) 执行画像 |
 | [prd/PRD-Desktop.md](./prd/PRD-Desktop.md) | Desktop Agent — Linux / macOS / Windows 形态与 Capability |
 | [prd/PRD-Browser.md](./prd/PRD-Browser.md) | Browser Agent — URL alias / element 白名单 / prompt injection 防御 |
 | [prd/PRD-Security.md](./prd/PRD-Security.md) | 威胁模型 / 7 层防御 / 对抗基准 / 红队 / 供应链 |

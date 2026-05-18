@@ -1,0 +1,288 @@
+meta:
+  task_id: edge-1b-android-agent
+  title: 端侧 1B 战术智能体与 Binder 协同任务清单
+  generated_from: docs/tasks/edge-1b-android-agent/tech-solution.yaml
+tasks:
+  - id: T0
+    title: 完成项目定位、PRD 和技术方案产出
+    status: done
+    files:
+      - docs/tasks/edge-1b-android-agent/PROJECT-POSITIONING.md
+      - docs/tasks/edge-1b-android-agent/RESEARCH-COMPARISON.md
+      - docs/tasks/edge-1b-android-agent/PRD.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.yaml
+      - docs/tasks/edge-1b-android-agent/plan.yaml
+    acceptance:
+      - 项目定位明确为端云协同数字具身智能的安全执行底座
+      - PRD 与技术方案均保持 Intent-only 和 Capability 安全边界
+      - 外部资料对比明确了 ADB/UIAutomator、Mission/Tactical/Reflection、UI tree first、llama.cpp sidecar、Experience-first 的取舍
+  - id: T0.1
+    title: 完成外部资料检索与最优路线补充
+    status: done
+    files:
+      - docs/tasks/edge-1b-android-agent/RESEARCH-COMPARISON.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.yaml
+    acceptance:
+      - 资料覆盖平台官方、Android/GUI Agent、端侧推理、安全评测、Mobile-MCP、Droidrun/MobileUse、Appium/Maestro/Mobly
+      - 每类候选方案给出优缺点和本项目结论
+      - 技术方案补充到代码文件、接口、状态机、测试和灰度级别
+  - id: T0.2
+    title: 补充安卓 Intent-to-Action 专项路线
+    status: done
+    files:
+      - docs/tasks/edge-1b-android-agent/RESEARCH-COMPARISON.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.yaml
+      - docs/tasks/edge-1b-android-agent/plan.yaml
+    acceptance:
+      - 对比 Droidrun、MobileUse、DroidAgent、Mobile-MCP、Appium、Maestro、Mobly、Android Intent 官方资料
+      - 明确 Binder 作为安全底座而不是通用移动 Agent 的差异化定位
+      - 给出 Capability Manifest v2、Action IR、TargetResolver、AndroidBackend 插件化、Mission Codegen、MCP 聚合工具路线
+  - id: T0.3
+    title: 补充指挥体系先进性验证与架构设计
+    status: done
+    files:
+      - docs/tasks/edge-1b-android-agent/COMMAND-ARCHITECTURE-VALIDATION.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.yaml
+      - docs/tasks/edge-1b-android-agent/plan.yaml
+    acceptance:
+      - 检索并提炼 JADC2、Mission Command、DoD Data Strategy、DoD Zero Trust、Responsible AI、NIST AI RMF
+      - 验证 Binder 在任务式指挥、分层授权、OODA、数据治理、可问责方面的先进性
+      - 给出 Mission Intent Contract、Authority Delegation Lease、Mission OODA State、Mission Data Fabric、Degraded Modes 的落地方案
+  - id: T0.4
+    title: 编写 PRD 验收标准
+    status: done
+    files:
+      - docs/tasks/edge-1b-android-agent/ACCEPTANCE-CRITERIA.md
+      - docs/tasks/edge-1b-android-agent/plan.yaml
+    acceptance:
+      - 验收标准覆盖总体验收、Mission Contract、安全授权、TacticalAgent、Android Host、数据闭环、RPC/CLI/MCP、性能、基准和发布门禁
+      - 每条验收项包含优先级、通过标准和验证方式
+      - 发布门禁区分 MVP、Alpha、Phase 2
+  - id: T1
+    title: 新增 MissionPlan / ExperienceRecord schema 和 Rust 类型
+    status: done
+    files:
+      - schemas/mission-plan.schema.json
+      - schemas/experience-record.schema.json
+      - crates/binder-schemas/src/mission.rs
+      - crates/binder-schemas/src/lib.rs
+    acceptance:
+      - JSON Schema 拒绝未知字段
+      - MissionPlan 支持 goal、target、steps、constraints、success_criteria
+      - ExperienceRecord 支持 observation_ref、intent_json、policy_decision、verification_result、privacy_level、trainable
+      - 单元测试覆盖合法和非法 MissionPlan
+  - id: T1.1
+    title: 升级 Capability Manifest v2
+    status: done
+    files:
+      - schemas/capability.schema.json
+      - crates/binder-schemas/src/capability.rs
+      - crates/binder-core/src/policy/engine.rs
+      - capabilities/android/
+    acceptance:
+      - 支持 allowed_form_factors、android_security.package_allowlist、signature_digest_allowlist、intent_mode、disallow_when
+      - Android capability 缺少安全字段时按最小权限默认处理
+      - PolicyEngine 能读取并拒绝 form factor / package / signature / AAPM 越界
+  - id: T1.2
+    title: 新增 Action IR 与 Intent 映射
+    status: done
+    files:
+      - crates/binder-schemas/src/action_ir.rs
+      - crates/binder-llm/src/tactical.rs
+      - crates/binder-core/src/execution/mission.rs
+    acceptance:
+      - 支持 LaunchApp、TapNode、TapText、TapPoint、InputText、PressKey、Swipe、FinishStep
+      - Action IR 只能转换为已注册 Binder Intent
+      - TapPoint 必须携带 reason 并通过安全 precheck
+  - id: T1.3
+    title: 新增 Mission Intent Contract 和 Authority Lease 类型
+    status: done
+    files:
+      - schemas/mission-plan.schema.json
+      - crates/binder-schemas/src/mission.rs
+      - crates/binder-schemas/src/authority.rs
+      - crates/binder-schemas/src/lib.rs
+    acceptance:
+      - MissionPlan 支持 objective、desired_end_state、delegation、safety_boundaries
+      - AuthorityLease 支持 lease_id、issuer、delegate、allowed_capabilities、max_risk、package_scope、expires_at、max_steps、revoked
+      - lease 超时、撤销、超 scope 均可被 schema/单测覆盖
+  - id: T2
+    title: 实现 MissionOrchestrator 和线性多步状态机
+    status: done
+    files:
+      - crates/binder-core/src/execution/mission.rs
+      - crates/binder-core/src/execution/state_machine.rs
+      - crates/binder-core/src/execution/planner.rs
+      - crates/binder-core/src/execution.rs
+    acceptance:
+      - 一个 Mission 可执行至少 10 个线性 Step
+      - 每个 Step 复用现有 run_intent 安全链路
+      - 支持 completed、paused、escalated、failed 终态
+      - Mission 层支持 Observe/Orient/Decide/Act/Assess/Adapt 状态记录
+  - id: T2.1
+    title: 实现授权租约与降级模式策略
+    status: done
+    files:
+      - crates/binder-core/src/policy/authority.rs
+      - crates/binder-core/src/policy/engine.rs
+      - crates/binder-core/src/execution/mission.rs
+      - crates/binder-core/src/audit/logger.rs
+    acceptance:
+      - PolicyEngine 根据 AuthorityLease 限制 capability、risk、package、expires_at、max_steps
+      - MissionMode 支持 Normal、CloudDegraded、ObservationDegraded、SafetyDegraded、AdapterDegraded、HumanOverride，并保留 reduced/autonomous/resync 兼容别名
+      - 降级模式会降低 max risk，并拒绝对应高风险写操作
+  - id: T2.2
+    title: 实现 Mission Data Fabric 数据治理字段
+    status: done
+    files:
+      - crates/binder-core/src/data_governance.rs
+      - crates/binder-core/src/observation.rs
+      - crates/binder-core/src/experience.rs
+      - crates/binder-core/src/audit/logger.rs
+    acceptance:
+      - ObservationPack、ExperienceRecord、AuditRecord 支持 classification、retention_policy、artifact_hash、redaction_profile、training_eligibility
+      - Secret/System 数据默认不可导出训练
+      - artifact hash 可离线验证
+  - id: T3
+    title: 实现 TacticalAgent trait 和规则基线
+    status: done
+    files:
+      - crates/binder-llm/src/tactical.rs
+      - crates/binder-llm/src/client.rs
+      - crates/binder-llm/src/lib.rs
+    acceptance:
+      - RuleBasedTacticalAgent 可将 launch_app、click_text、input_text、screenshot 映射为 Binder Intent
+      - TacticalAgent 输出的 intent_type 必须受 step.allowed_capabilities 限制
+      - 低置信度返回 requires_replan 或暂停
+  - id: T4
+    title: 实现 Observation Pack 和 Experience Store
+    status: done
+    files:
+      - crates/binder-core/src/observation.rs
+      - crates/binder-core/src/experience.rs
+      - crates/binder-core/src/audit/logger.rs
+    acceptance:
+      - ObservationPack 包含 activity、ui_dump_ref、screenshot_ref、device_state、previous_action
+      - ExperienceRecord 可导出 JSONL
+      - 敏感字段导出前脱敏
+  - id: T5
+    title: 扩展 RPC 和 CLI mission 命令
+    status: done
+    files:
+      - crates/binder-rpc/src/lib.rs
+      - bin/binderd/src/main.rs
+      - bin/binderctl/src/main.rs
+    acceptance:
+      - 支持 run_mission、mission_status、cancel_mission、export_experience
+      - binderctl mission run/status/cancel 可用
+  - id: T6
+    title: 增强 Android Host UI 观测与安全校验
+    status: done
+    files:
+      - crates/binder-host-android/src/lib.rs
+      - crates/binder-host-android/src/ui_dump.rs
+      - crates/binder-host-android/src/observation.rs
+      - crates/binder-host-android/src/target_resolver.rs
+      - capabilities/android/android.app.signature_digest.yaml
+    acceptance:
+      - click_text 对 multiple_matches 返回结构化歧义信息
+      - precheck 包含 Activity、overlay 和设备状态摘要
+      - app signature digest 能用于包名伪造防护
+      - UiNode 解析覆盖 text、content-desc、resource-id、class、package、bounds、clickable、enabled
+  - id: T6.2
+    title: AndroidBackend 插件化改造
+    status: done
+    files:
+      - crates/binder-host-android/src/backend.rs
+      - crates/binder-host-android/src/adb_backend.rs
+      - crates/binder-host-android/src/uiautomator_helper.rs
+      - crates/binder-host-android/src/lib.rs
+    acceptance:
+      - 当前 ADB 能力迁移到 AdbBackend 后行为不变
+      - AndroidAdapter 依赖 AndroidBackend trait
+      - 预留 UiAutomatorHelperBackend 接口但默认关闭
+  - id: T6.3
+    title: MissionPlan 与移动测试脚本互转
+    status: done
+    files:
+      - crates/binder-core/src/mission_codegen.rs
+      - bin/binderctl/src/main.rs
+      - docs/tasks/edge-1b-android-agent/examples/
+    acceptance:
+      - MissionPlan 可导出 Maestro YAML
+      - MissionPlan 可导出 UIAutomator2 Kotlin skeleton
+      - Maestro YAML 可导入为 MissionPlan 草案
+  - id: T6.1
+    title: 接入本地 TacticalAgent sidecar
+    status: done
+    files:
+      - crates/binder-llm/src/tactical.rs
+      - config/local-model.example.toml
+      - docs/tasks/edge-1b-android-agent/tech-solution.md
+    acceptance:
+      - LocalHttpTacticalAgent 支持 OpenAI-compatible 本地接口
+      - 本地模型不可用时降级到 RuleBased 或 CloudFallback
+      - 本地模型输出仍走 Mission allowed_capabilities 和 Intent schema 校验
+      - binderctl 支持 Android 真机部署/探活命令，缺少模型 artifact 时给出明确错误
+  - id: T6.4
+    title: 实现端侧模型主干更新与自我进化候选适配器包
+    status: done
+    files:
+      - docs/tasks/edge-1b-android-agent/MODEL-BACKBONE-RESEARCH.md
+      - docs/tasks/edge-1b-android-agent/PRD.md
+      - docs/tasks/edge-1b-android-agent/RESEARCH-COMPARISON.md
+      - docs/tasks/edge-1b-android-agent/tech-solution.md
+      - crates/binder-schemas/src/evolution.rs
+      - crates/binder-schemas/src/edge_model.rs
+      - schemas/edge-model-profile.schema.json
+      - crates/binder-core/src/evolution.rs
+      - crates/binder-rpc/src/lib.rs
+      - bin/binderd/src/main.rs
+      - bin/binderctl/src/main.rs
+      - config/local-model.example.toml
+      - config/edge-model-qwen3-1b.example.json
+      - docs/tasks/edge-1b-android-agent/EDGE_MODEL_IMPLEMENTATION.md
+      - tools/edge_model/experience_to_sft.py
+      - tools/edge_model/train_qlora.py
+      - tools/edge_model/build_android_bundle.py
+    acceptance:
+      - 端侧文本模型主干更新为 Qwen3-1.7B，低内存回退 Qwen3-0.6B
+      - EdgeModelProfile 可校验模型主干、sidecar runtime、Android 部署、真机验收、训练优化参数
+      - LocalHttpTacticalAgent prompt 携带模型 Profile，仍只允许输出 Binder Intent
+      - binderctl model profile/bench/deploy-profile/diagnose-android 可用于模型画像导出、JSON 合同压测、按 Profile 部署和真机诊断
+      - Experience JSONL 可转换为 chat SFT JSONL，失败样本默认训练为 requires_replan
+      - train_qlora.py 支持 dry-run 校验和真实 QLoRA/LoRA 离线训练入口
+      - build_android_bundle.py 支持部署 manifest/bundle 生成
+      - ExperienceRecord 可生成 pending_review 候选适配器包
+      - secret/personal 样本默认排除，敏感键递归脱敏
+      - 候选包 approved=false 且 auto_apply=false，不自动训练或加载
+      - binderctl evolution prepare 支持导出完整候选包和 dataset JSONL
+  - id: T7
+    title: 增加 Mission/Tactical/Android E2E 测试
+    status: done
+    files:
+      - tests/mission/
+      - crates/binder-core/tests/mission.rs
+      - crates/binder-host-android/tests/e2e.rs
+      - tests/benchmark/android_world/
+      - tests/adversarial/mobile_safety/
+    acceptance:
+      - crates/binder-core/tests/mission.rs 覆盖 10 步线性任务、失败、暂停、取消路径
+      - crates/binder-host-android/tests/e2e.rs 覆盖首批 Android 多步任务 mock adapter 执行
+      - crates/binder-llm/tests/tactical.rs 覆盖带 injection_flags 的 UI dump/Observation 不进入模型执行
+      - tests/benchmark/android_world/easy10_report.json 形成首批 AndroidWorld Easy 10 条可重复 mock 报告
+  - id: T8
+    title: MCP 聚合工具改造
+    status: done
+    files:
+      - bin/binder-mcp/src/main.rs
+      - crates/binder-rpc/src/lib.rs
+      - docs/prd/PRD-AI-Tool-Integration.md
+    acceptance:
+      - MCP 默认只暴露 binder.mission.run/status/cancel、policy.preview、experience.export、audit.verify
+      - 底层 R2 Android capability 默认不直接暴露给外部 LLM
+      - R0/R1/raw 直暴露模式必须通过 BINDER_MCP_ENABLE_RAW_TOOLS feature flag 开启
