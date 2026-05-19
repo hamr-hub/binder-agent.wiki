@@ -111,6 +111,7 @@ rate_limit:                              # 选填
 
 ## 6. 当前 Capability 概览（Phase 1）
 
+<<<<<<< HEAD
 ### Android（17）
 
 | ID | 风险 | 可逆 |
@@ -132,6 +133,38 @@ rate_limit:                              # 选填
 | `android.device.set_volume` | R1 | ✅ |
 | `android.device.set_brightness` | R1 | ✅ |
 | `android.text.input` | R2 | ❌ |
+=======
+### Android（26）
+
+| ID | 风险 | 可逆 |
+| :--- | :- | :- |
+| `android.app.launch` | R1 | ✅ |
+| `android.app.force_stop` | R2 | ❌ |
+| `android.app.signature_digest` | R0 | ❌ |
+| `android.app.list_installed` | R0 | ❌ |
+| `android.camera.status` | R0 | ❌ |
+| `android.device.info` | R0 | ❌ |
+| `android.device.battery` | R0 | ❌ |
+| `android.device.network` | R0 | ❌ |
+| `android.device.sensors` | R0 | ❌ |
+| `android.device.wake` | R1 | ✅ |
+| `android.device.sleep` | R1 | ✅ |
+| `android.device.unlock` | R2 | ❌ |
+| `android.device.set_volume` | R1 | ✅ |
+| `android.device.set_brightness` | R1 | ✅ |
+| `android.input.text` | R2 | ❌ |
+| `android.text.input` | R2 | ❌ |
+| `android.intent.start` | R2 | ❌ |
+| `android.key.event` | R2 | ❌ |
+| `android.screen.click` | R2 | ❌ |
+| `android.screen.swipe` | R2 | ❌ |
+| `android.screen.drag_and_drop` | R2 | ❌ |
+| `android.screen.screenshot` | R1 | ❌ |
+| `android.screen.pull_screenshot` | R1 | ❌ |
+| `android.screen.record` | R2 | ❌ |
+| `android.screen.ui_dump` | R0 | ❌ |
+| `android.ui.click_text` | R2 | ❌ |
+>>>>>>> 00b6840 (init)
 
 ### Common / Browser / Linux / macOS / Windows
 

@@ -174,6 +174,29 @@
 | `windows.ui.click` E2E | ≤ 700 ms |
 | `audit.export` 1 天数据 | ≤ 2 s |
 
+<<<<<<< HEAD
+=======
+### 4.1.1 原生 Fast Path 策略
+
+桌面能力优先走 OS 原生 API，只有在目标 API 不可用或权限不足时才回退到 shell / PowerShell / AppleScript。目标是减少进程启动、脚本解释、UIA 属性逐项跨进程读取带来的固定开销。
+
+| 平台 | Capability | 优先实现 | 回退实现 | 性能收益来源 |
+| :--- | :--- | :--- | :--- | :--- |
+| macOS | `darwin.window.list` | `CGWindowListCopyWindowInfo` | `osascript` + System Events | 单次 CoreGraphics 调用返回窗口元数据；通常不需要 Accessibility TCC |
+| macOS | `darwin.system.battery` | IOKit power source API | `pmset -g batt` | 避免启动 `pmset` 子进程并解析本地化文本 |
+| macOS | `darwin.app.open` / `darwin.app.close` | LaunchServices / NSWorkspace / NSRunningApplication | `open` / AppleScript / `pkill` | 复用进程内 framework 调用，减少冷启动外部命令 |
+| Windows | `windows.ui.inspect` | UI Automation COM + `CacheRequest` / `FindFirstBuildCache` | `powershell.exe` + .NET UIA | 预取 Name / AutomationId / ControlType / BoundingRectangle，避免每个节点重复 COM 往返 |
+| Windows | `windows.ui.click` | UIA `InvokePattern` / `ExpandCollapsePattern` | PowerShell UIA script | 直接调用模式接口，避免脚本启动和坐标退化 |
+| Windows | `system.network.status` | IP Helper `GetAdaptersAddresses` | `Get-NetAdapter` / `Get-NetRoute` | 本机 API 读取 adapter 链表，避免 PowerShell 模块加载 |
+| Windows | `system.service.status` | SCM `QueryServiceStatusEx` | `Get-Service` | 直接查询 Service Control Manager，减少 PowerShell 启动开销 |
+
+实现约束：
+
+- Fast path 返回结果必须包含 `source` 字段，便于基准测试区分原生路径和回退路径。
+- 回退路径保留相同语义，但允许返回 `degraded=true` / `requires_permission=true` 描述缺失能力。
+- `windows.ui.inspect` 默认限制 `max_depth` / `max_nodes`，并优先扫描桌面子窗口而不是完整 descendants 树。
+
+>>>>>>> 00b6840 (init)
 ### 4.2 兼容性
 
 | 平台 | 支持版本 |
@@ -280,6 +303,10 @@ Capability ID 通过命名空间区分（`darwin.*` / `windows.*` / `linux.*` / 
 | RD-06 | 文件白名单绕过（symlink） | 中 | 高 | `realpath` 解析 + canonicalize；越界 → 拒绝 |
 | RD-07 | sudo 提权被复用 | 低 | 高 | 一票一用 + ttl ≤ 60 s + 审计强签 |
 | RD-08 | Windows Defender SmartScreen 误判 | 中 | 中 | EV 签名 + 提交白名单；有可观察的下载量曲线 |
+<<<<<<< HEAD
+=======
+| RD-09 | 外部脚本路径性能波动 | 中 | 中 | 原生 API fast path 优先；外部命令仅作为兼容回退并在结果中标记 `source` |
+>>>>>>> 00b6840 (init)
 
 ---
 
@@ -297,6 +324,17 @@ Capability ID 通过命名空间区分（`darwin.*` / `windows.*` / `linux.*` / 
 1. *OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments*, NeurIPS 2024.
 2. *OSWorld-Verified Benchmark*, BenchLM 2026-05.
 3. Anthropic, *Computer Use System Card § 4.x* (Sonnet/Opus 4.x 系列).
+<<<<<<< HEAD
 4. Microsoft, *UIA 3 specification*.
 5. Apple, *Accessibility & Automation TCC reference*.
 6. systemd-tmpfiles / launchd / Windows SCM 官方文档。
+=======
+4. Microsoft, [UI Automation specification](https://learn.microsoft.com/en-us/windows/win32/winauto/ui-automation-specification).
+5. Microsoft, [IUIAutomationElement::FindFirstBuildCache](https://learn.microsoft.com/en-us/windows/win32/api/uiautomationclient/nf-uiautomationclient-iuiautomationelement-findfirstbuildcache).
+6. Microsoft, [GetAdaptersAddresses](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getadaptersaddresses).
+7. Microsoft, [QueryServiceStatusEx](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/nf-winsvc-queryservicestatusex).
+8. Apple, [CGWindowListCopyWindowInfo](https://developer.apple.com/documentation/coregraphics/cgwindowlistcopywindowinfo(_:_:)?language=objc).
+9. Apple, [IOPSGetPowerSourceDescription](https://developer.apple.com/documentation/iokit/1523867-iopsgetpowersourcedescription?language=objc).
+10. Apple, *Accessibility & Automation TCC reference*.
+11. systemd-tmpfiles / launchd / Windows SCM 官方文档。
+>>>>>>> 00b6840 (init)

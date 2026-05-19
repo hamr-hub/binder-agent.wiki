@@ -1,6 +1,10 @@
 # AI Intent Binder — 技术方案文档
 
+<<<<<<< HEAD
 > Version: v3.1 · 2026-05-17 · 与 `docs/PRD.md` v3.1、`docs/API-Protocol.md` v1.1 对齐。
+=======
+> Version: v3.2 · 2026-05-19 · 与 `docs/PRD.md` v3.2、`docs/API-Protocol.md` v1.1 对齐。
+>>>>>>> 00b6840 (init)
 >
 > 本文档面向工程实现者，回答："要把 PRD 描述的产品做出来，怎么落地？"
 
@@ -29,6 +33,11 @@
 | Google Play Accessibility API 政策 | Android 不实现通用 AccessibilityService backend；F1 走 ADB shell，F2/F3 仅企业/研究形态 |
 | Android 17 Advanced Protection Mode | F2/F3 APK 启动时调用 `AdvancedProtectionManager` 检测 AAPM；开启后降级到 R0/R1 受控能力 |
 | Android UI Automator 官方文档 | MVP 使用 `uiautomator dump` 做 viewtree；F2/benchmark 可增加 UI Automator 2.4 instrumentation helper |
+<<<<<<< HEAD
+=======
+| Google AI Edge MediaPipe LLM Inference / Android Gemini Nano AICore / ExecuTorch / Apple Foundation Models | 端侧模型作为低延迟 TacticalAgent：只做观察摘要、候选动作评分、单步 Intent 选择；不持有设备执行权 |
+| AndroidWorld / Mobile-Agent / AppAgent / MobileSafetyBench | Mission + Tactical loop 采用“观察、定位、动作、验证、反思”的闭环，但把所有动作收敛到 Capability Registry 和 Policy Engine |
+>>>>>>> 00b6840 (init)
 | OpenAI / Anthropic / Gemini function calling | Provider adapter 负责 schema 转换、strict/ANY 模式、tool name alias 和单一 tool call 限制 |
 | MCP Tools specification 2025-11-25 | `binder-mcp` 暴露 8 个聚合工具，使用 JSON Schema 2020-12 `inputSchema` / 可选 `outputSchema`，工具 annotations 不参与授权 |
 | NIST AI RMF / AI Agent Standards | Evidence Pack 覆盖 GOVERN / MAP / MEASURE / MANAGE；Phase 3 引入 agent identity / attestation |
@@ -46,6 +55,12 @@ graph TD
     HostAI["AI Tool Host<br/>Claude Code / Codex / Cursor / Cline"] --> MCP["binder-mcp<br/>stdio / Streamable HTTP"]
     MCP --> Gateway
     LLM --> Gateway["Intent Gateway<br/>Schema 校验 / 幂等去重"]
+<<<<<<< HEAD
+=======
+    Cloud["Cloud Planner<br/>MissionPlan / Directive"] --> CES["CloudEdgeSession<br/>Live State / Memory / Telemetry"]
+    CES --> Edge["Edge TacticalAgent<br/>Rule / Local 1B sidecar"]
+    Edge --> Gateway
+>>>>>>> 00b6840 (init)
     Gateway --> Reg["Capability Registry<br/>YAML 索引 / 二次校验"]
     Reg --> Pol["Policy Engine<br/>RBAC × Risk × Context"]
     Pol --> SM["Execution State Machine<br/>15 态 / 锁 / 重试"]
@@ -74,7 +89,32 @@ graph TD
 5. **Verify-then-Commit**：Verifier 通过才落审计 `Committed`。
 6. **三通道分隔**：`system_prompt` / `user_instruction` / `tool_observation` 不混用。
 
+<<<<<<< HEAD
 ### 1.3 调用时序（点击场景）
+=======
+### 1.3 Cloud-edge 实时控制闭环
+
+Cloud-edge 层新增在 LLM 与 Intent Gateway 之间，但不改变执行权边界：
+
+```text
+Cloud Planner -> MissionPlan(authority lease, steps, allowed_capabilities)
+  -> CloudEdgeSession(open/running/awaiting_cloud/paused/completed)
+  -> Edge TacticalAgent(rule / local HTTP 1B / fallback)
+  -> TacticalDecision(exactly one Binder Intent)
+  -> existing run_intent pipeline
+  -> StepTelemetry + ExecutionMemory + ExperienceRecord
+```
+
+实现约束：
+
+- Cloud Planner 可以 `revise_step` / `replan`，但只能收窄 capability 集合，不能改变 target，也不能新增未授权能力。
+- Edge TacticalAgent 输出会被宿主重新钉住 `mission_id`、`step_id`、`target`、`decision_source` 和 confidence，模型自报字段不参与授权。
+- TacticalAgent 参数递归拒绝 `adb`、`shell`、`script`、`command`、`javascript` 等原始命令字段；命中后返回 `requires_replan=true`。
+- `confidence < prompt_contract.min_confidence`、重复失败、overlay / prompt injection 风险标记都会让 session 进入 `awaiting_cloud`。
+- Live observation 默认只上传脱敏摘要和 artifact ref；原始截图/UI dump 留在本地 artifact root。
+
+### 1.4 调用时序（点击场景）
+>>>>>>> 00b6840 (init)
 
 ```mermaid
 sequenceDiagram
@@ -122,6 +162,12 @@ sequenceDiagram
 | `execution::state_machine` | `ExecutionFsm` | 15 态状态机 |
 | `execution::lock_manager` | `LockManager` | `device_id × class` 资源锁 |
 | `execution::adapter_client` | `AdapterClient` | JSON-RPC 调用 + 重试 + 心跳 |
+<<<<<<< HEAD
+=======
+| `cloud_edge` | `CloudEdgeSessionManager` | 云端 Planner 与端侧 TacticalAgent 实时协同、directive 校验、memory/telemetry 管理 |
+| `execution::mission` | `MissionExecution` | Mission authority lease 校验、OODA trace、step cursor、暂停/升级/完成状态 |
+| `experience` | `ExperienceStore` | 本地轨迹记录、训练候选 JSONL 导出 |
+>>>>>>> 00b6840 (init)
 | `verifier::*` | `UiVerifier` / `StateVerifier` / `BrowserVerifier` | 后置断言 |
 | `rollback::executor` | `RollbackExecutor` | 按策略执行回滚 |
 | `rollback::snapshot` | `SnapshotStore` | 临时快照存储（内存 + 落盘） |
@@ -137,6 +183,10 @@ sequenceDiagram
 - **`Extractor`**：解析 Function Call / JSON 输出，做最小修复（缺省字段）但不容忍非法字段。
 - **`ProviderSchemaAdapter`**：从 Capability YAML 生成 provider tool schema。OpenAI 使用 `strict: true`；Anthropic 将 `android.screen.click` 归一为 `android_screen_click`；Gemini 使用 `FunctionCallingConfig.mode=ANY`；所有 provider 输出在进入 Core 前还原为 canonical Capability ID。
 - **`SingleToolGuard`**：禁止 parallel tool calls；若 provider 一轮返回多个 tool call，只保留 policy 允许的首个安全 intent 并把其余写入 audit `ignored_tool_calls`。
+<<<<<<< HEAD
+=======
+- **`TacticalAgent`**：端侧/近端小模型接口，输入 MissionStep + ObservationPack + allowed_capabilities，输出一个 Binder Intent 或 `requires_replan=true`。`LocalHttpTacticalAgent` 兼容 OpenAI-compatible sidecar，并在解析后重新钉住 mission/step/target/source/confidence，递归拒绝原始命令字段。
+>>>>>>> 00b6840 (init)
 
 ### 2.3 Adapter（每平台一致）
 
@@ -168,7 +218,11 @@ rollback            # 回滚
 | Secret Input | `android.device.unlock` 的 PIN 必须支持 `secret_ref`，明文 PIN 禁入 prompt / audit；host adapter 当前支持 `env:VAR` / `env://VAR` |
 | Artifact Writer | `android.screen.pull_screenshot` 只能写入 cwd、系统临时目录或 `BINDER_ARTIFACT_ROOTS`，禁止 `..` 路径组件 |
 
+<<<<<<< HEAD
 Phase 1 Android adapter 当前支持 `capabilities/android/` 下 21 个 Capability；新增/删除 Capability 必须同步 `schemas/intent.schema.json` 与 `docs/API-Protocol.md`。
+=======
+Phase 1 Android adapter 当前支持 `capabilities/android/` 下 26 个 Capability；新增/删除 Capability 必须同步 `schemas/intent.schema.json` 与 `docs/API-Protocol.md`。
+>>>>>>> 00b6840 (init)
 
 #### 2.3.2 Linux Adapter
 
@@ -265,7 +319,36 @@ struct Snapshot {
 }
 ```
 
+<<<<<<< HEAD
 ### 3.4 AuditEntry
+=======
+### 3.4 MissionPlan / CloudEdgeSession
+
+`MissionPlan` 是云端大模型的指挥对象，`CloudEdgeSession` 是实时协同状态；二者都不是可执行命令。每个 MissionStep 的可执行面由 `allowed_capabilities` 收窄，再由 TacticalAgent 降级成一个 Binder Intent。
+
+关键字段：
+
+| 类型 | 关键字段 | 约束 |
+| :--- | :--- | :--- |
+| `MissionPlan` | `mission_id` / `goal` / `target` / `steps` / `constraints` | step 数不得超过 max_steps；target 重规划不可改变 |
+| `AuthorityLease` | `allowed_capabilities` / `max_risk` / `package_scope` / `expires_at` / `signature` | 本地运行前验证 HMAC/签名、过期、撤销、risk、package scope |
+| `MissionStep` | `skill` / `allowed_capabilities` / `parameters` / `success_criteria` | TacticalAgent 不得输出 step 外 capability |
+| `CloudEdgeSession` | `status` / `current_step_id` / `live_state` / `last_directive` / `memory_summary` | 终态不可继续；低置信度/风险标记进入 `awaiting_cloud` |
+| `TacticalDecision` | `intent` / `confidence` / `decision_source` / `requires_replan` | 宿主重新钉住 source 为 `edge_model`，confidence 低于阈值则不自动执行 |
+| `StepTelemetry` | `status` / `verification` / `failure_reason` / `audit_id` | 进入 ExecutionMemory 与 ExperienceRecord，供回放/训练候选使用 |
+
+### 3.5 EdgeModelProfile
+
+端侧小模型以 `EdgeModelProfile` 管理工程契约：
+
+- `backbone`：默认 `Qwen/Qwen3-1.7B`，低内存回退 `Qwen/Qwen3-0.6B`。
+- `prompt_contract`：`intent_only=true`、`min_confidence`、untrusted observation wrapper、forbidden outputs。
+- `runtime`：OpenAI-compatible HTTP sidecar，默认 `BINDER_TACTICAL_BASE_URL`。
+- `android_deployment`：ADB 推送路径、server bin、GGUF model、端口、LD_LIBRARY_PATH。
+- `training`：Experience JSONL -> QLoRA candidate，`auto_apply=false` 且 `require_human_review=true`。
+
+### 3.6 AuditEntry
+>>>>>>> 00b6840 (init)
 
 ```rust
 struct AuditEntry {
@@ -477,7 +560,11 @@ binder_android_aapm_enabled{device_id}                   gauge
 | Integration | `tests/intent_eval/` | `tokio::test` + Mock Adapter |
 | Contract | `tests/adapter_contract/` | trait-object 驱动 |
 | Adversarial | `tests/adversarial/` | 200+ 恶意 Intent + 11 类 GUI 攻击模拟 |
+<<<<<<< HEAD
 | Benchmark | `tests/benchmark/` | AndroidWorld / MobileWorld 子集 + 21 个 Android Capability single-shot 报表 |
+=======
+| Benchmark | `tests/benchmark/` | AndroidWorld / MobileWorld 子集 + Android Capability single-shot 报表 |
+>>>>>>> 00b6840 (init)
 
 ---
 

@@ -162,7 +162,11 @@
 
 - `cargo test --locked` 全量 workspace 复验启动后被本机磁盘空间和并发 Cargo/Clippy 进程中断，未得到完整 PASS/FAIL 结果。
 - 分包继续验证时，`binder-rpc` 之后的 Cargo 进程多次被外部清理/Clippy 进程中断；同时本机可用磁盘在 517MiB-3.6GiB 之间波动，不足以稳定完成冷编译。
+<<<<<<< HEAD
 - Android 真机任务集、AndroidWorld 子集和性能基准仍未执行。
+=======
+- Android 真机任务集已在后续补充记录中完成；AndroidWorld 子集和性能基准仍未执行。
+>>>>>>> 00b6840 (init)
 
 环境阻断证据：
 
@@ -197,7 +201,11 @@
 - `cargo test -p binder-core --test mission --locked`（本轮编译依赖 `aho-corasick` 时因 `No space left on device (os error 28)` 中断）
 - `cargo test --locked --workspace`
 - `cargo clippy --locked --workspace --all-targets -- -D warnings`
+<<<<<<< HEAD
 - Android 真机/模拟器低风险任务集与性能基准
+=======
+- AndroidWorld 子集与性能基准
+>>>>>>> 00b6840 (init)
 
 ## 10. 最新补充记录：Authority Lease 签名与撤销源
 
@@ -220,3 +228,27 @@
 仍未完成：
 
 - `cargo test -p binder-schemas --lib`、`cargo test -p binder-core --test mission` 与 workspace 全量复验尚未在本轮完成；本机仅剩约 1.4-2.9GiB 可用空间，并且并行 `mfcli` 进程反复重启本仓 `cargo check --workspace`，会导致冷编译空间不足和结果不可靠。
+<<<<<<< HEAD
+=======
+
+## 11. 最新补充记录：Android 真机验证
+
+已连接真机 `R5CR70SRPSD`，设备信息为 `SM-G9910`、Android 11、`1080x2400`，并完成 `binder-host-android` 硬件验证：
+
+| 命令 | 结果 |
+| --- | --- |
+| `adb devices -l` | 通过，设备状态为 `device` |
+| `cargo test -p binder-host-android --test real_device --locked -- --ignored --nocapture` | 通过，4 tests |
+| `cargo test -p binder-host-android --test e2e --locked -- --nocapture` | 通过，3 tests |
+| `cargo run -p binder-host-android --example real_device_full_test --locked` | 通过，26/26 capabilities |
+
+真机运行中发现并修复：
+
+- Android 11 上 `/system/bin/media` 不存在，`android.device.set_volume` 增加 `cmd media_session volume` fallback。
+- `dumpsys power` 的 wakefulness 字段为 `getWakefulnessLocked()=Awake/Dozing`，`android.device.wake/sleep` 校验已兼容该格式。
+- 全场景示例中 `click_text` 的目标文案 `设置` 在 Samsung Settings 中存在重复节点，测试用例改为先回到 Settings 首页再点击唯一行 `连接`，保持 TargetResolver 的“不盲点点击”安全语义。
+
+报告产物：
+
+- `reports/full_test/summary.json`：`passed=26`、`failed=0`
+>>>>>>> 00b6840 (init)
