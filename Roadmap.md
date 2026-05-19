@@ -14,11 +14,7 @@ gantt
     PRD / TS / API 对齐      :done, p0, 2026-05-01, 2026-05-17
     section Phase 1 — MVP
     Core 状态机 / Schema     :active, p1a, 2026-05-15, 14d
-<<<<<<< HEAD
     Android Adapter 21 项    :p1b, 2026-05-15, 21d
-=======
-    Android Adapter 26 项    :p1b, 2026-05-15, 21d
->>>>>>> 00b6840 (init)
     Browser/Linux/Win/macOS  :p1c, 2026-05-22, 14d
     CLI binderctl            :p1d, 2026-05-22, 7d
     section Phase 2 — Alpha
@@ -47,11 +43,7 @@ gantt
 | 模块 | 出口 |
 | :--- | :--- |
 | Binder Core | 15 态状态机跑通；Intent Schema + Capability 二次校验 |
-<<<<<<< HEAD
 | Android Adapter | 21 项 Capability 真机通过 |
-=======
-| Android Adapter | 26 项 Capability 真机通过 |
->>>>>>> 00b6840 (init)
 | Browser/Linux/Windows/macOS Adapter | 各 5 项关键能力 |
 | CLI | `chat / intent / health / capabilities / audit` |
 | KPI | Intent 准确率 100%；AndroidWorld 子集 ≥ 60% |
@@ -105,11 +97,7 @@ gantt
 
 | 版本 | 产物 |
 | :--- | :--- |
-<<<<<<< HEAD
 | v0.2 | Android 21 项 + Mock + CLI |
-=======
-| v0.2 | Android 26 项 + Mock + CLI |
->>>>>>> 00b6840 (init)
 | v0.3 | Policy + Confirmation + 哈希链 |
 | v0.4 | Linux Adapter 10 项 |
 | v0.5 | Browser + macOS Adapter |

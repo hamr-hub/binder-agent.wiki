@@ -54,11 +54,6 @@ MissionPlan JSON
 - R2+ 能力仍会被现有 Policy 拦截或要求确认；Mission 不绕过确认机制。
 - Experience 导出跳过 `privacy_level=secret` 记录。
 - LocalHttpTacticalAgent 输出的 `intent_type` 若不在 step `allowed_capabilities` 内，直接转为 replan，不进入执行链。
-<<<<<<< HEAD
-=======
-- LocalHttpTacticalAgent 即使收到完整 `TacticalDecision`，也会由宿主重新钉住 `mission_id`、`step_id`、`target`、`decision_source=edge_model` 和 confidence，避免端侧模型伪造上下文或来源。
-- TacticalAgent 参数会递归拒绝 `adb`、`shell`、`script`、`command`、`javascript` 等原始命令字段；命中后返回 `requires_replan=true`，不进入执行链。
->>>>>>> 00b6840 (init)
 
 ## 4. 当前限制
 

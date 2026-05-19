@@ -148,11 +148,7 @@ Google Play 的《Permissions and APIs that Access Sensitive Information》与 A
 
 ## 3. Capability 集合（Phase 1 / Phase 2）
 
-<<<<<<< HEAD
 ### 3.1 Phase 1 当前 21 项
-=======
-### 3.1 Phase 1 当前 26 项
->>>>>>> 00b6840 (init)
 
 > 已位于 `capabilities/android/`，对应 `crates/binder-host-android` 的 RPC 实现。
 
@@ -161,10 +157,6 @@ Google Play 的《Permissions and APIs that Access Sensitive Information》与 A
 | `android.device.info` | R0 | state | n/a | 设备型号 / API level / 安全补丁 |
 | `android.device.battery` | R0 | state | n/a | 电量、温度、充电状态 |
 | `android.device.network` | R0 | state | n/a | 当前网络类型、SSID（脱敏）、IP |
-<<<<<<< HEAD
-=======
-| `android.device.sensors` | R0 | state | n/a | 传感器服务状态与传感器清单摘要，不读取原始高频事件流 |
->>>>>>> 00b6840 (init)
 | `android.device.set_volume` | R1 | state(volume) | snapshot+restore | 仅在 0-1 之间 |
 | `android.device.set_brightness` | R1 | state(brightness) | snapshot+restore | 0–255 |
 | `android.device.wake` | R1 | state(wakefulness) | n/a | 唤醒屏幕 |
@@ -172,12 +164,6 @@ Google Play 的《Permissions and APIs that Access Sensitive Information》与 A
 | `android.device.unlock` | R2 | lockscreen.is_unlocked | n/a | 仅数字 PIN；生产必须使用 `secret_ref` |
 | `android.app.launch` | R1 | ui(component) | n/a | `am start -n pkg/.Activity` |
 | `android.app.force_stop` | R2 | state(running=false) | n/a | `am force-stop`；需确认，录制/直播中拒绝 |
-<<<<<<< HEAD
-=======
-| `android.app.signature_digest` | R0 | state | n/a | 包名 → SHA-256 签名摘要（用于反伪冒） |
-| `android.app.list_installed` | R0 | state | n/a | 安装包清单；默认第三方应用 + 脱敏 package_hash |
-| `android.camera.status` | R0 | state | n/a | 摄像头服务与 Camera ID 摘要；不会打开摄像头或采集图像 |
->>>>>>> 00b6840 (init)
 | `android.intent.start` | R2 | ui | n/a | 仅允许预声明 scheme 白名单 |
 | `android.input.text` | R2 | ui | n/a | 仅在已 focus 的 EditText |
 | `android.text.input` | R2 | ui | n/a | 等价 input.text，对老 Android 兼容 |
@@ -187,10 +173,6 @@ Google Play 的《Permissions and APIs that Access Sensitive Information》与 A
 | `android.screen.drag_and_drop` | R2 | ui | n/a | 起始与目标坐标 |
 | `android.screen.screenshot` | R1 | n/a | n/a | 截屏结果本地加密 + 24h TTL |
 | `android.screen.pull_screenshot` | R1 | n/a | n/a | 将设备侧截屏拉取到 host 受限目录；禁止 `..`，仅 cwd/temp/`BINDER_ARTIFACT_ROOTS` |
-<<<<<<< HEAD
-=======
-| `android.screen.record` | R2 | artifact | n/a | 录屏到 host 受限目录；需确认，最长 180 秒 |
->>>>>>> 00b6840 (init)
 | `android.screen.ui_dump` | R0 | n/a | n/a | XML / 结构化 viewtree |
 | `android.ui.click_text` | R2 | ui(text_disappears \|\| activity_change) | n/a | 文本搜索 → 点 bounds 中心 |
 
@@ -198,11 +180,8 @@ Google Play 的《Permissions and APIs that Access Sensitive Information》与 A
 
 | Capability ID | 风险 | 说明 |
 | :--- | :- | :--- |
-<<<<<<< HEAD
 | `android.app.list_installed` | R0 | 包名清单（脱敏 user-installed） |
 | `android.app.signature_digest` | R0 | 包名 → SHA-256 签名摘要（用于反伪冒） |
-=======
->>>>>>> 00b6840 (init)
 | `android.notification.list` | R1 | 当前可见通知（去除身体内容） |
 | `android.notification.dismiss` | R2 | 仅指定 key |
 | `android.system.battery_optimization` | R2 | 申请取消优化 → 引导用户 |
@@ -299,11 +278,7 @@ LLM Prompt =
 
 - `android.app.launch` 必须传 `package_name`；启动后 verifier 调 `dumpsys window` / activity 信息校验顶层组件。
 - `android.screen.click` / `android.ui.click_text` 在 precheck 阶段调 `ui_dump` 探测 `TYPE_APPLICATION_OVERLAY` / `TYPE_SYSTEM_ALERT`；非白名单覆盖层 → 中止并升级风险等级。
-<<<<<<< HEAD
 - Phase 2：引入 `android.app.signature_digest` 白名单；不匹配 → 拒绝点击。
-=======
-- 已引入 `android.app.signature_digest` 作为包名伪冒防护基础；后续点击类能力接入签名白名单时，不匹配 → 拒绝点击。
->>>>>>> 00b6840 (init)
 
 ### 5.3 Deeplink / Intent 防御
 
@@ -368,11 +343,7 @@ cargo run -p binderctl -- chat "打开计算器并清屏"
 
 | Job | 频率 | 内容 |
 | :--- | :--- | :--- |
-<<<<<<< HEAD
 | `android-emulator-smoke` | 每 PR | API 30 emulator 跑 21 个 Capability single-shot |
-=======
-| `android-emulator-smoke` | 每 PR | API 30 emulator 跑 26 个 Capability single-shot |
->>>>>>> 00b6840 (init)
 | `android-emulator-bench` | 夜跑 | AndroidWorld Easy 子集 |
 | `android-adversarial` | 夜跑 | AEIA / GhostEI / HG-IDA\* 子集 |
 | `android-policy-lint` | 每 PR | 校验 `capabilities/android/*.yaml` 没引入禁止字段 |

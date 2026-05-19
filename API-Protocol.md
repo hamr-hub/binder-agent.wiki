@@ -1,10 +1,6 @@
 # AI Intent Binder - 接口协议文档
 
-<<<<<<< HEAD
 > Version: v1.1 · 2026-05-17 · 与 `schemas/intent.schema.json` 和 `capabilities/android/` 21 项 Android Capability 对齐。
-=======
-> Version: v1.1 · 2026-05-17 · 与 `schemas/intent.schema.json` 和 `capabilities/android/` 26 项 Android Capability 对齐。
->>>>>>> 00b6840 (init)
 
 ## 1. Intent Schema
 
@@ -38,48 +34,15 @@
         "binder.capability.list",
         "binder.health.check",
         "system.info.get",
-<<<<<<< HEAD
         "android.device.info",
         "android.device.battery",
         "android.device.network",
         "android.app.launch",
-=======
-        "system.network.status",
-        "system.service.status",
-        "system.process.list",
-        "app.open",
-        "app.close",
-        "darwin.app.open",
-        "darwin.app.close",
-        "darwin.permission.check",
-        "darwin.window.list",
-        "darwin.system.battery",
-        "darwin.notification.show",
-        "windows.app.open",
-        "windows.app.close",
-        "windows.ui.inspect",
-        "windows.ui.click",
-        "ui.inspect",
-        "accessibility.permission.check",
-        "file.read_confined",
-        "android.device.info",
-        "android.device.sensors",
-        "android.device.battery",
-        "android.device.network",
-        "android.app.launch",
-        "android.camera.status",
-        "android.app.signature_digest",
-        "android.app.list_installed",
->>>>>>> 00b6840 (init)
         "android.app.force_stop",
         "android.screen.click",
         "android.screen.swipe",
         "android.screen.screenshot",
         "android.screen.pull_screenshot",
-<<<<<<< HEAD
-=======
-        "android.screen.record",
->>>>>>> 00b6840 (init)
         "android.screen.ui_dump",
         "android.ui.click_text",
         "android.screen.drag_and_drop",

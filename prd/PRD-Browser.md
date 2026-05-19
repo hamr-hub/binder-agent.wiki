@@ -76,34 +76,6 @@ binderd (Core)
 - **网络出口**：默认走系统代理；企业部署可走 mTLS gateway。
 - **用户 profile**：永不复用浏览器系统 profile（避免拿到用户 cookies）。
 
-<<<<<<< HEAD
-=======
-### 2.1 多浏览器自动化目标
-
-Browser Capability 接受可选 `browser_name`、`automation_backend`、`headless`、`performance_mode` 参数；不指定时默认 `browser_name=chromium`、`automation_backend=playwright`、`headless=false`、`performance_mode=balanced`。所有目标仍遵守 alias / element / field 白名单，不允许 LLM 传入裸 URL、selector、XPath 或任意 JS。
-
-| browser_name | 默认后端 | 执行约束 |
-| :--- | :--- | :--- |
-| `chromium` | Playwright bundled Chromium | 默认目标，适合 CI 与隔离 profile |
-| `chrome` | Playwright `channel=chrome` | 使用机器上的 Google Chrome；受企业策略影响时可回退 Chromium |
-| `edge` / `msedge` | Playwright `channel=msedge` | 使用机器上的 Microsoft Edge；受企业策略影响时可回退 Chromium |
-| `firefox` | Playwright Firefox | 若需要品牌 Firefox 语义，后续以 `automation_backend=webdriver_bidi` 接入 |
-| `safari` | WebDriver classic / `safaridriver` | 仅 macOS；必须开启 Allow Remote Automation；不支持 headless |
-| `webkit` | Playwright WebKit | Safari-like 回归目标，不等同于品牌 Safari |
-
-### 2.2 性能策略
-
-2026-05-19 在本机 Chrome 上做的粗基线显示：每次冷启动 `chrome --headless --dump-dom` 约 2.0s；保留 Chrome 进程后，通过 DevTools `/json/new` 创建新 target 的 warm 调用约 90-190ms（首个 warm target 约 1.1s）。因此高性能路径不应把优化重点放在换 CLI，而是放在保留浏览器进程、复用隔离 context、减少协议 hop。
-
-| performance_mode | Chromium / Chrome / Edge | Firefox | Safari / WebKit | 定位 |
-| :--- | :--- | :--- | :--- | :--- |
-| `safe` | Playwright context | Playwright Firefox | Safari: safaridriver / WebKit: Playwright | 最稳，便于 trace 与调试 |
-| `balanced` | Playwright warm browser + fresh context | Playwright Firefox | Safari: safaridriver / WebKit: Playwright | 默认 |
-| `fast` | CDP warm browser context pool | WebDriver BiDi event session | Safari 保持 safaridriver；WebKit 保持 Playwright | 低延迟/高吞吐 |
-
-Phase 2 executor 推荐先实现 Chromium 系 `cdp_warm_browser_context_pool`：Adapter 自己启动 `--remote-debugging-port=0` 或 pipe 模式的隔离 Chrome/Edge 进程，读取 `DevToolsActivePort`，用 `Target.createBrowserContext` / `Target.createTarget` 创建临时上下文和页面，任务结束 `Target.disposeBrowserContext`。Firefox 的高性能路径以 WebDriver BiDi 为主，Safari 因 `safaridriver` 权限和协议边界更适合作为兼容验证目标。
-
->>>>>>> 00b6840 (init)
 ---
 
 ## 3. Capability 集合

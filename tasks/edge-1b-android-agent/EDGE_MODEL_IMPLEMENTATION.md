@@ -111,23 +111,11 @@ cargo run -p binderctl -- model diagnose-android \
 - `adb get-state`
 - CPU ABI / Android SDK
 - 远端模型目录
-<<<<<<< HEAD
 - sidecar 进程
 - `llama-server.log` 尾部
 - adb port forward 结果
 - `/v1/models` 探测结果
 
-=======
-- 远端 `.so` 共享库目录
-- sidecar 进程
-- `llama-server.log` 尾部
-- 动态链接错误关键字
-- adb port forward 结果
-- `/v1/models` 探测结果
-
-说明：Android 预编译 `llama-server` 可能依赖同目录或共享库目录下的 `lib*.so`。`binderctl model deploy-android` / `deploy-profile` 现在会优先读取 `shared_libs`，并默认自动扫描 `server_bin` 同目录下的 `.so`，推送后通过 `LD_LIBRARY_PATH` 启动。若探测失败，优先执行 `diagnose-android` 检查共享库缺失、动态链接路径或 ABI 不匹配。
-
->>>>>>> 00b6840 (init)
 ## 4. Mission 接入
 
 运行 `binderd` 时启用本地模型：

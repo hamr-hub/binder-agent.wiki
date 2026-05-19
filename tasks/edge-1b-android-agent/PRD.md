@@ -6,11 +6,6 @@
 > Parent Docs: `docs/PRD.md`, `docs/prd/PRD-Android.md`, `docs/prd/PRD-LLM-Integration.md`, `docs/prd/PRD-Security.md`  
 > Related Docs: `PROJECT-POSITIONING.md`, `RESEARCH-COMPARISON.md`, `tech-solution.md`, `tech-solution.yaml`, `plan.yaml`
 
-<<<<<<< HEAD
-=======
-> 2026-05-19 补充：本需求的核心定位升级为“云端大模型指挥端侧小模型实时操控设备”的框架。Cloud Planner 只规划和重规划 Mission，Edge Tactical Model 只选择单步 Binder Intent，Binder Runtime 保留唯一执行权。
-
->>>>>>> 00b6840 (init)
 ## 0. 文档目的与评审口径
 
 本文不是端侧模型训练 PRD，也不是 Android 自动化 App PRD，而是定义 AI Intent Binder 如何成为端云协同数字具身智能的 **Intent-to-Action 安全执行底座**。
@@ -220,10 +215,6 @@
 | FR-14 | 支持 prompt injection 标记 | Observation Pack 必须携带 `injection_flags`，命中后降级或暂停 |
 | FR-15 | 支持 Feature Flag | Mission、本地模型、云端上传、Experience 导出均可独立开关 |
 | FR-16 | 支持目标歧义返回 | `click_text` / target resolver 不得静默点第一个匹配，需返回候选或可解释失败 |
-<<<<<<< HEAD
-=======
-| FR-17 | 固定端侧模型输出边界 | 本地 Tactical 模型返回完整 `TacticalDecision` 时，宿主必须重新钉住 `mission_id`、`step_id`、`target`、`decision_source`、`confidence`，并拒绝 `adb` / `shell` / `script` / `command` 类原始命令字段 |
->>>>>>> 00b6840 (init)
 
 ## 7. 非功能需求
 

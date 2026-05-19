@@ -1,18 +1,10 @@
 # AI Intent Binder · 产品需求文档（PRD 主纲）
 
-<<<<<<< HEAD
 > Version: **v3.1** · 2026-05-17 · Status: **Draft for Review**
 >
 > 本主 PRD 给出产品定位、用户画像、范围、验收总纲、KPI、路线图、风险登记簿。
 > 详细的平台 / 安全 / 合规 / Capability / 可观测性 / LLM 内容已拆分为子 PRD（见 §0 文档导航）。
 > 修订源：Google Play Accessibility API / Permissions 官方政策、Android Developers Advanced Protection Mode / Android 17 / UI Automator 官方文档、Model Context Protocol 2025-11-25 官方规范、OpenAI / Anthropic / Gemini function-calling 官方文档、NIST AI RMF / AI Agent Standards Initiative、EU AI Act 官方文本与时间线，以及 AgentScan / AEIA-MN / MobileSafetyBench / AndroidWorld 等研究资料。
-=======
-> Version: **v3.2** · 2026-05-19 · Status: **Draft for Review**
->
-> 本主 PRD 给出产品定位、用户画像、范围、验收总纲、KPI、路线图、风险登记簿。
-> 详细的平台 / 安全 / 合规 / Capability / 可观测性 / LLM 内容已拆分为子 PRD（见 §0 文档导航）。
-> 修订源：Google Play Accessibility API / Permissions 官方政策、Android Developers Advanced Protection Mode / Android 17 / UI Automator 官方文档、Google AI Edge MediaPipe LLM Inference / Android Gemini Nano AICore / PyTorch ExecuTorch / Apple Foundation Models 官方文档、Model Context Protocol 2025-11-25 官方规范、OpenAI / Anthropic / Gemini function-calling 官方文档、NIST AI RMF / AI Agent Standards Initiative、EU AI Act 官方文本与时间线，以及 AppAgent / Mobile-Agent / MobileSafetyBench / AndroidWorld 等研究资料。
->>>>>>> 00b6840 (init)
 
 ---
 
@@ -22,11 +14,7 @@
 
 | 子 PRD | 主题 |
 | :--- | :--- |
-<<<<<<< HEAD
 | [prd/PRD-Android.md](./prd/PRD-Android.md) | Android Agent — 政策合规路径、3 种部署形态、21 项 Capability、对抗基准 |
-=======
-| [prd/PRD-Android.md](./prd/PRD-Android.md) | Android Agent — 政策合规路径、3 种部署形态、26 项 Capability、对抗基准 |
->>>>>>> 00b6840 (init)
 | [prd/PRD-iOS.md](./prd/PRD-iOS.md) | iOS / iPadOS Agent — App Intents / Shortcuts 边界、iPad Pro (M5) 执行画像 |
 | [prd/PRD-Desktop.md](./prd/PRD-Desktop.md) | Desktop Agent — Linux / macOS / Windows 形态与 Capability |
 | [prd/PRD-Browser.md](./prd/PRD-Browser.md) | Browser Agent — URL alias / element 白名单 / prompt injection 防御 |
@@ -46,11 +34,7 @@
 
 ### 1.1 一句话
 
-<<<<<<< HEAD
 一个**跨平台 AI Intent Agent + Binder Runtime**：用户用自然语言表达任务，由系统在 **受限、可验证、可回滚、可审计** 的边界内控制终端设备。
-=======
-一个**跨平台 AI Intent Agent + Binder Runtime**：用户用自然语言表达任务，由云端大模型生成受限 Mission，由端侧小模型在实时观察中选择下一步 Intent，最终由系统在 **受限、可验证、可回滚、可审计** 的边界内控制终端设备。
->>>>>>> 00b6840 (init)
 
 ### 1.2 核心差异
 
@@ -67,34 +51,11 @@
 
 LLM 永远不输出 shell / JS / 自由文本执行串。
 
-<<<<<<< HEAD
 ### 1.3 产品原则（不可妥协）
-=======
-### 1.3 端云协同核心价值
-
-AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是提供一条 **Cloud Planner + Edge Tactical Model + Binder Runtime** 的设备交互框架：
-
-```text
-用户目标
-  -> 云端大模型：慢思考、拆 Mission、签 authority lease、失败重规划
-  -> 端侧小模型：快反应、读本地观察、在 allowed_capabilities 内选择单步 Intent
-  -> Binder Runtime：Schema / Capability / Policy / Adapter / Verifier / Rollback / Audit
-  -> 端侧设备：执行受限能力并回传脱敏 telemetry
-```
-
-该模式把大模型的全局规划能力和端侧模型的低延迟、隐私、离线可用性结合起来，同时把真正的执行权留在 Binder Core。端侧模型只能输出 **Action IR / Binder Intent**，不能拿到 shell、ADB、JavaScript、Accessibility 任意控屏或自由脚本通道。
-
-### 1.4 产品原则（不可妥协）
->>>>>>> 00b6840 (init)
 
 | 原则 | 说明 |
 | :--- | :--- |
 | **Intent-only LLM** | LLM 输出经 JSON Schema 强约束；不执行命令 |
-<<<<<<< HEAD
-=======
-| **Mission 指挥、Intent 执行** | 云端只下发 MissionPlan / CloudDirective；每步仍降级为一个 Binder Intent 后执行 |
-| **端侧战术自治有租约** | Edge Tactical Model 必须受 authority lease、step allowed_capabilities、confidence floor、risk policy 共同限制 |
->>>>>>> 00b6840 (init)
 | **Capability 注册制** | 所有可执行动作来自 Registry；无名 → 拒绝 |
 | **Risk 由 Capability 声明** | LLM 不可改写 risk；Policy Engine 单方决策 |
 | **Verify-then-Commit** | 验证通过才入审计 `Committed` 状态 |
@@ -105,11 +66,7 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 | **可观测可问责** | OTel + 哈希链 + 签名导出，满足 EU AI Act Article 26 / NIST RMF MEASURE |
 | **可被 AI 工具调用** | 通过 MCP server / Skill / Subagent / Extension 在 Claude Code / Codex / Gemini / Qwen / Trae / Hermes / OpenClaw / Cursor / Cline 内"被另一个 LLM 当作工具"使用，但宿主不能放宽 binder 的安全模型（详见 [PRD-AI-Tool-Integration](./prd/PRD-AI-Tool-Integration.md)） |
 
-<<<<<<< HEAD
 ### 1.4 与同类系统对比
-=======
-### 1.5 与同类系统对比
->>>>>>> 00b6840 (init)
 
 | 维度 | AppAgent / MobileAgent / AutoGLM | Anthropic Computer Use | **AI Intent Binder** |
 | :--- | :--- | :--- | :--- |
@@ -136,10 +93,6 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 | P4 | 业务运营 / CSM | 高风险动作（必拦截） | [Security](./prd/PRD-Security.md) |
 | P5 | 安全研究员 / 红蓝队 | 沙箱内复现攻击链 | [Security](./prd/PRD-Security.md) |
 | P6 | 企业 Agent 平台开发者 | JSON-RPC 接入设备控制层 | [Capability-Policy](./prd/PRD-Capability-Policy.md) / [LLM](./prd/PRD-LLM-Integration.md) |
-<<<<<<< HEAD
-=======
-| P7 | 端侧模型 / 数字具身研究者 | 采集安全轨迹、训练端侧战术模型、验证端云闭环 | [LLM](./prd/PRD-LLM-Integration.md) / [Security](./prd/PRD-Security.md) |
->>>>>>> 00b6840 (init)
 
 > 不在 Persona 范围：
 > - C-end 通用 a11y 自动化代办 app（Google Play 政策禁止）
@@ -154,24 +107,14 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 
 | 维度 | 范围 |
 | :--- | :--- |
-<<<<<<< HEAD
 | 平台 | Linux x86_64/ARM64、Windows x86_64、macOS Apple Silicon、Browser、**Android（21 项 Capability）** |
 | 核心模块 | Intent Schema、Capability Registry、Policy Engine、Execution State Machine（15 态）、SQLite Audit + 哈希链 |
-=======
-| 平台 | Linux x86_64/ARM64、Windows x86_64、macOS Apple Silicon、Browser、**Android（26 项 Capability）** |
-| 核心模块 | Intent Schema、Capability Registry、Policy Engine、Execution State Machine（15 态）、SQLite Audit + 哈希链 |
-| Cloud-edge | MissionPlan / AuthorityLease / CloudEdgeSession / TacticalDecision / ExperienceRecord；端侧模型仅输出单步 Intent |
->>>>>>> 00b6840 (init)
 | LLM | OpenAI / Anthropic / Gemini / OpenAI-兼容（Qwen / DeepSeek / Doubao） |
 | Browser | URL alias 导航、文本验证、已知元素点击 / 填写 |
 | Linux | 系统 / 网络 / 服务 / 进程 / 受限文件读 |
 | Windows | App 打开 / 关闭、UI Inspect、系统信息 |
 | macOS | App 打开 / 关闭、Accessibility 检查、系统信息 |
-<<<<<<< HEAD
 | Android | 21 项（详见 [PRD-Android §3.1](./prd/PRD-Android.md)，与 `capabilities/android/` 当前清单对齐） |
-=======
-| Android | 26 项（详见 [PRD-Android §3.1](./prd/PRD-Android.md)，与 `capabilities/android/` 当前清单对齐） |
->>>>>>> 00b6840 (init)
 | CLI | `binderctl chat / intent / health / capabilities / audit verify\|export / evidence pack` |
 | **AI 工具集成** | `binder-mcp` (stdio MCP server) + 7 家宿主官方 manifest 自动生成（Claude / Codex / Gemini / Qwen / Trae / Cursor / Cline）；Hermes / OpenClaw / Continue / Aider 等 Phase 2 接入；详见 [PRD-AI-Tool-Integration](./prd/PRD-AI-Tool-Integration.md) |
 
@@ -185,11 +128,7 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 | 高风险外部动作（发消息 / 支付） | 需审批流 + 强确认 | Phase 4（默认仍不计划） |
 | 多租户 SaaS | 先单用户跑通 | Phase 4 |
 | 消费第三方 MCP server | tool poisoning / capability attestation 待成熟 | Phase 3，需 [Security §5](./prd/PRD-Security.md) 全套约束；Phase 1 仅把 Binder 暴露为受控 MCP server |
-<<<<<<< HEAD
 | 本地大模型 | 性能与一致性待验 | Phase 2 |
-=======
-| 未受控本地大模型直连设备 | 破坏 Binder 执行权边界 | 不计划；Phase 2 仅允许 OpenAI-compatible sidecar 作为 TacticalAgent 输入源 |
->>>>>>> 00b6840 (init)
 
 ### 3.3 非目标（Non-Goals）
 
@@ -240,11 +179,6 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 | 本地 R0/R1 操作 | ≤ 3 s |
 | Android click/launch E2E | ≤ 800 ms |
 | Android `ui_dump + click_text` | ≤ 1.5 s |
-<<<<<<< HEAD
-=======
-| 端侧 TacticalDecision（本地 1B / warm） | ≤ 1.5 s |
-| Cloud-edge step loop（observe → decide → intent accepted） | ≤ 2.0 s |
->>>>>>> 00b6840 (init)
 | Browser open-url（warm） | ≤ 1.5 s |
 | Schema 校验 | ≤ 20 ms |
 | Policy 决策 | ≤ 10 ms |
@@ -398,15 +332,9 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 
 | 阶段 | 时间 | 核心交付 | 出口标准 |
 | :--- | :--- | :--- | :--- |
-<<<<<<< HEAD
 | **Phase 0** | 当前（v3.1 文档周） | PRD 主纲 + 8 子 PRD + Tech-Solution / API-Protocol 对齐 | 三文档评审通过 |
 | **Phase 1** | 2-4 周 | MVP 代码：Core + Browser/Linux/macOS/Windows/Android Adapter (21 Android Capability) + CLI + Audit + Anthropic/OpenAI/Gemini Provider + `binder-mcp` 受控暴露 | KPI §7.1 全达标；AndroidWorld Easy ≥ 60%；adversarial direct ≥ 99% |
 | **Phase 2** | 4-8 周 | Policy Engine 完善、Confirmation UX、Rollback 强化、OTel + Evidence Pack、本地模型、URL alias / element 白名单工具链 | KPI §4.2 Phase 2；EU AI Act Article 50 banner 落地 |
-=======
-| **Phase 0** | 当前（v3.2 文档周） | PRD 主纲 + 8 子 PRD + Tech-Solution / API-Protocol 对齐 | 三文档评审通过 |
-| **Phase 1** | 2-4 周 | MVP 代码：Core + Browser/Linux/macOS/Windows/Android Adapter (26 Android Capability) + CLI + Audit + Anthropic/OpenAI/Gemini Provider + `binder-mcp` 受控暴露 + Mission/CloudEdgeSession 安全闭环 | KPI §7.1 全达标；AndroidWorld Easy ≥ 60%；adversarial direct ≥ 99% |
-| **Phase 2** | 4-8 周 | Policy Engine 完善、Confirmation UX、Rollback 强化、OTel + Evidence Pack、端侧 1B Tactical sidecar、URL alias / element 白名单工具链 | KPI §4.2 Phase 2；EU AI Act Article 50 banner 落地 |
->>>>>>> 00b6840 (init)
 | **Phase 3** | 8-12 周 | Mobile 强化（F2 MDM）、iOS Alpha、mTLS、设备注册（DID）、Capability attestation、第三方 MCP server 受限接入、合规 evidence pack v2 | AndroidWorld ≥ 90%；GhostEI 漏洞率 ≤ 8%；NIST RMF 四功能 evidence 完整 |
 | **Phase 4** | 生产化 | 多租户、远程更新、审批流、安全基线扫描、SOC2/ISO 42001 关键控制 | 通过外部红队；通过合规审计样品包 |
 
@@ -444,11 +372,6 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 | R-12 | 凭据进入 LLM 上下文 | 低 | 极高 | `secret_ref` 强约束；CI 静态扫描；审计仅写 hash | Core 组 |
 | R-13 | 宿主 AI 工具被注入后越权调 binder | 高 | 高 | Trust Tier + 二步确认 + tool-description pin（详见 [AI-Tool-Integration §9](./prd/PRD-AI-Tool-Integration.md)） | 集成组 |
 | R-14 | 宿主 manifest schema 升级破坏兼容 | 高 | 中 | 每周宿主 smoke test；release 跟随；CI 双形式校验 | 集成组 |
-<<<<<<< HEAD
-=======
-| R-15 | 端侧模型伪造 Mission/Step/DecisionSource 或夹带原始命令字段 | 高 | 高 | TacticalAgent 宿主重新钉住 mission_id / step_id / target / source / confidence，并递归拒绝 `adb` / `shell` / `script` / `command` 类字段 | LLM 组 |
-| R-16 | Cloud Planner 重规划扩大能力边界 | 中 | 高 | CloudDirective `revise_step` / `replan` 只能收窄 allowed_capabilities，不能改变 target 或新增 capability | Core 组 |
->>>>>>> 00b6840 (init)
 
 ---
 
@@ -458,11 +381,7 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 | :--- | :--- | :--- |
 | 二进制 | `binderd` / `binderctl` / `binder-host-android` | `bin/` |
 | 库 | 8 crate（core / schemas / llm / rpc / hosts ×4） | `crates/` |
-<<<<<<< HEAD
 | Capability YAML | Android 21 项 + Desktop / Browser / Common（Phase 1） | `capabilities/` |
-=======
-| Capability YAML | Android 26 项 + Desktop / Browser / Common（Phase 1） | `capabilities/` |
->>>>>>> 00b6840 (init)
 | JSON Schema | Intent / Capability / Audit / 每 Capability 自动生成 | `schemas/` |
 | 主 PRD + 8 子 PRD | 本目录 | `docs/` |
 | 测试集 | 单元 / 契约 / 对抗 / 基准 / 策略 / 合规 | `tests/` |
@@ -483,13 +402,6 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 | Verify-then-Commit | 验证通过才入审计 Committed |
 | Append-only Audit | 只追加 + 哈希链 + 每日签名 |
 | Scope Lock | 单 session 内预声明意图范围，越界 escalate |
-<<<<<<< HEAD
-=======
-| MissionPlan | 云端大模型生成的多步任务计划，不可直接执行 |
-| Authority Lease | 人类或平台签发给端侧 TacticalAgent 的短期授权，限定 capability、risk、package、step 数和过期时间 |
-| TacticalAgent | 端侧或近端小模型/规则器，根据 observation 选择下一步 Binder Intent |
-| CloudEdgeSession | 云端 Planner 与端侧 TacticalAgent 的实时协同会话，维护 live state、directive、telemetry 和 memory |
->>>>>>> 00b6840 (init)
 | Form Factor | Android 部署形态：F1 ADB / F2 MDM / F3 Shizuku |
 | Evidence Pack | 一键导出的合规证据包（EU Art.26 + NIST RMF MEASURE） |
 | Capability Attestation | Adapter / MCP server 启动时签名 capability_manifest |
@@ -499,11 +411,7 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 
 ---
 
-<<<<<<< HEAD
 ## 附录 B · 参考资料（v3.1 官方资料校准）
-=======
-## 附录 B · 参考资料（v3.2 官方资料校准）
->>>>>>> 00b6840 (init)
 
 > 本文与子 PRD 共同维护的最新参考。详细引文在各子 PRD §11。
 
@@ -514,11 +422,6 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 5. *MobileSafetyBench*, arXiv 2410.17520v3.
 6. *Effective and Stealthy One-Shot Jailbreaks (HG-IDA\*)*, ICLR 2026 submission.
 7. Rawles et al., *AndroidWorld*, arXiv 2405.14573 + GitHub.
-<<<<<<< HEAD
-=======
-7a. Wang et al., *Mobile-Agent*, arXiv 2401.16158.
-7b. Yang et al., *AppAgent*, arXiv 2312.13771.
->>>>>>> 00b6840 (init)
 8. *MobileWorld*, arXiv 2512.19432.
 9. *MCP-ITP: Implicit Tool Poisoning*, arXiv 2601.07395v1.
 10. *Breaking the Protocol: Security Analysis of MCP*, arXiv 2601.17549.
@@ -527,12 +430,6 @@ AI Intent Binder 的核心价值不是“让大模型远程点手机”，而是
 13. Ferraga et al., *From prompt injections to protocol exploits*, ICT Express 2026.
 14. Google Play, *Permissions and APIs that Access Sensitive Information* / *Use of the AccessibilityService API*.
 15. Android Developers, *Advanced Protection Mode* / *Android 17 features and APIs* / *UI Automator*.
-<<<<<<< HEAD
-=======
-15a. Google AI Edge, *MediaPipe LLM Inference API for Android* / Android Developers, *Gemini Nano and AICore*.
-15b. PyTorch, *ExecuTorch LLM deployment on Android/iOS*.
-15c. Apple Developer, *Foundation Models framework*.
->>>>>>> 00b6840 (init)
 16. Model Context Protocol, *Tools specification*, protocol revision 2025-11-25.
 17. OpenAI, *Function calling* / *Structured Outputs* official API docs.
 18. Anthropic, *Define tools* / *Computer use tool* / Claude Code MCP docs.
