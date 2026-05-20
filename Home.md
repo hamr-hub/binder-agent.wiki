@@ -20,6 +20,7 @@
 | :--- | :--- | :--- |
 | [Threat-Model.md](./Threat-Model.md) | 11 类攻击面 + 7 层纵深防御 + 缓解清单 | 安全工程师 / 红蓝队 |
 | [Capabilities.md](./Capabilities.md) | Capability YAML 规范、风险等级、新增流程 | 平台开发者 |
+| [Automation-Framework-Comparison.md](./Automation-Framework-Comparison.md) | 与 Playwright / Computer Use / Appium / RPA 等自动化框架的定位差异 | PM / 架构师 / 集成方 |
 | [Observability.md](./Observability.md) | OTel Span 树、Prometheus 指标、日志规范 | SRE / 运维 |
 | [Testing-Strategy.md](./Testing-Strategy.md) | 单元/契约/对抗/基准测试 + AndroidWorld/AgentScan 接入 | QA / 测试 |
 | [Roadmap.md](./Roadmap.md) | Phase 0–4 时间线、依赖、出口标准 | PM / 项目经理 |
@@ -31,6 +32,7 @@
 | :--- | :--- |
 | 接入一个新平台（Adapter） | [Tech-Solution §11.2](./Tech-Solution.md) |
 | 新增一个 Capability | [Capabilities.md](./Capabilities.md) + [Tech-Solution §11.1](./Tech-Solution.md) |
+| 解释和 Playwright / Computer Use 的区别 | [Automation-Framework-Comparison.md](./Automation-Framework-Comparison.md) |
 | 跑一遍对抗测试 | [Testing-Strategy §3 对抗集](./Testing-Strategy.md) |
 | 排查执行延迟 | [Observability §1 Span 树](./Observability.md) |
 | 评估安全风险 | [Threat-Model §1 攻击面](./Threat-Model.md) |

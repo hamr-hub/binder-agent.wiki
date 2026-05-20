@@ -68,6 +68,8 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 
 ### 1.4 与同类系统对比
 
+完整定位差异见 [Automation-Framework-Comparison.md](./Automation-Framework-Comparison.md)。本节仅保留产品级摘要。
+
 | 维度 | AppAgent / MobileAgent / AutoGLM | Anthropic Computer Use | **AI Intent Binder** |
 | :--- | :--- | :--- | :--- |
 | 执行路径 | LLM → 直接 UI | LLM → 工具白名单 → 桌面 | LLM → Intent → Policy → Capability → Adapter |
