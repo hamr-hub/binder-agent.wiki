@@ -16,7 +16,7 @@
 - `android_deployment`: adb、远端目录、llama-server、GGUF 文件、端口和上下文长度。
 - `real_device_test`: `/v1/models`、`/v1/chat/completions`、P95 延迟预算和 smoke prompt。
 - `training`: Experience JSONL -> QLoRA LoRA candidate，默认人工审核，不自动应用。
-- `optimization`: prompt token、output token、P95 延迟、UI tree 优先和量化候选。
+- `optimization`: 50ms 同步 fast path、MiniCPM-V/VLM fallback 预算、UI tree/cache 优先、native OCR/ROI 与确定性几何路由、量化候选。
 
 相关文件：
 
@@ -53,7 +53,9 @@ cargo run -p binderctl -- model bench \
 
 - HTTP status
 - latency_ms
-- 是否在 Profile 的 `latency_budget_ms` 内
+- 是否在同步 fast path `latency_budget_ms` 内
+- 是否在 VLM fallback 预算内
+- 当前 perception routing（UI 标签、OCR、形状、VLM fallback）
 - 模型输出是否能解析为 JSON
 - 解析后的 Intent JSON
 
@@ -194,8 +196,10 @@ Experience JSONL
 
 优化优先级：
 
-1. 压缩 observation：UI tree 摘要优先，截图/视觉 grounding 后置。
-2. 固定 JSON 输出模板：降低输出漂移和解析失败率。
-3. 量化对比：先 Q4_K_M，低内存机型回退 Q4_0，质量不足再评估 Q5_K_M。
-4. 端侧温控：连续 Mission 采样 latency、失败率和 log 中的 OOM/kill 信息。
-5. 数据回放：失败样本优先，但保留成功回放防止适配器遗忘稳定路径。
+1. 常规 UI 标签：走 `ui_dump` cache + `TargetResolver`，不得调用 VLM。
+2. 常规 OCR：走 native OCR 或缓存 ROI 文本；全图 VLM 只做低频兜底。
+3. 形状/几何：走确定性 bounds/轮廓/颜色特征；语义不明确才升级 VLM。
+4. 压缩 observation：UI tree 摘要优先，截图/视觉 grounding 后置。
+5. 固定 JSON 输出模板：降低输出漂移和解析失败率。
+6. 端侧温控：连续 Mission 采样 latency、失败率和 log 中的 OOM/kill 信息。
+7. 数据回放：失败样本优先，但保留成功回放防止适配器遗忘稳定路径。
