@@ -44,6 +44,28 @@ Result on the current development machine in debug build:
 
 This benchmark intentionally excludes ADB shell startup and full-screen VLM inference. It measures the hot-path processing that should run after an observation provider has supplied structured UI or a cropped image buffer.
 
+## Real-Device Observation Baseline
+
+Command:
+
+```bash
+python3 tools/edge_model/run_real_device_validation.py \
+  --adb /Users/hyx/Library/Android/sdk/platform-tools/adb \
+  --device R5CR70SRPSD \
+  --skip-cargo-tests \
+  --include-ui-dump-bench \
+  --ui-dump-iterations 5 \
+  --output-dir .runtime/edge_model/real-device-validation-ui-dump
+```
+
+Result on `SM-G9910` / Android 11 / `arm64-v8a`:
+
+| Observation path | P95 | Notes |
+| --- | ---: | --- |
+| `adb exec-out uiautomator dump /dev/tty` | 2375.902 ms | Read-only; raw XML not persisted |
+
+The returned hierarchy was stable across five runs: 24292 XML bytes, 66 nodes, and 9 non-empty text fields. This confirms that the remaining realtime gap is observation acquisition over ADB, not hot-path parsing or deterministic perception.
+
 Closed-loop command:
 
 ```bash
@@ -73,7 +95,21 @@ The closed-loop benchmark injects missing-target and ambiguous-target UI faults,
 
 ## Next Steps
 
-1. Add an Android instrumentation helper that streams `dumpWindowHierarchy(OutputStream)` over a persistent local socket instead of paying repeated ADB shell startup costs.
-2. Add an optional ML Kit OCR helper for cropped screenshot ROIs, with warm-up and backpressure.
-3. Feed fast-path perception into `ObservationPack` as structured, untrusted evidence before `LocalHttpTacticalAgent`.
-4. Keep MiniCPM-V for semantic fallback and audit every fallback reason so benchmark reports can show fallback rate.
+1. Run `tools/android-observation-helper`, which keeps an AndroidX UIAutomator instrumentation process alive and serves `health`, `ui_dump`, and `ui_dump_cached` over line-delimited JSON on device-local TCP.
+2. Forward the helper port, then enable the host backend:
+
+```bash
+adb -s R5CR70SRPSD forward tcp:7681 tcp:7681
+export BINDER_ANDROID_UIAUTOMATOR_HELPER_ENDPOINT=127.0.0.1:7681
+export BINDER_ANDROID_UIAUTOMATOR_HELPER_TOKEN=<same-token-passed-to-instrumentation>
+export BINDER_ANDROID_UIAUTOMATOR_HELPER_CACHE_MAX_AGE_MS=500
+```
+
+3. Run the helper benchmark and compare it against the ADB baseline. On `R5CR70SRPSD`, fresh helper dumps measured about p95 80.923ms over forwarded TCP, while hot cached dumps measured p95 12.617ms after the first cache fill.
+4. Add an optional ML Kit OCR helper for cropped screenshot ROIs, with warm-up and backpressure.
+5. Feed fast-path perception into `ObservationPack` as structured, untrusted evidence before `LocalHttpTacticalAgent`.
+6. Keep MiniCPM-V for semantic fallback and audit every fallback reason so benchmark reports can show fallback rate.
+
+## Helper Host Integration
+
+`AndroidAdapter::new` enables the helper only when `BINDER_ANDROID_UIAUTOMATOR_HELPER_ENDPOINT` is set, or when `BINDER_ANDROID_BACKEND=uiautomator-helper` selects the default `127.0.0.1:7681` endpoint. The helper backend only intercepts `exec-out uiautomator dump /dev/tty`; all other Android operations fall back to normal ADB. `BINDER_ANDROID_UIAUTOMATOR_HELPER_CACHE_MAX_AGE_MS` is opt-in and requests `ui_dump_cached`, making any staleness budget explicit. This keeps the helper in the observation path and avoids expanding the action surface.
