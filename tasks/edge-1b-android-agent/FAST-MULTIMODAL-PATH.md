@@ -9,15 +9,15 @@ Real-device MiniCPM-V full-image calls on the Samsung SM-G9910 are too slow for 
 | OCR + shape fixture through MiniCPM-V | 14068 ms |
 | UI label recognition through MiniCPM-V | 9245 ms |
 
-The 50 ms target is therefore not a model-tuning target. It is a routing target: common perception must avoid a general VLM.
+The 30 ms target is therefore not a model-tuning target. It is a routing target: common perception must avoid a general VLM.
 
 ## Routing Policy
 
 | Question type | Primary path | Target | VLM fallback |
 | --- | --- | ---: | --- |
-| UI label text, bounds, click target | UIAutomator hierarchy + `target_resolver` | <= 50 ms after hierarchy is available | Only if hierarchy is missing or contradictory |
-| OCR in screenshots | Native on-device OCR on cropped ROI, then cached text | <= 50 ms for warm small ROI; larger/full-screen OCR can exceed this | Only for semantic visual interpretation |
-| Simple visual evidence: color, shape, badge, icon-like regions | Deterministic image features or tiny CV model | <= 50 ms | Only when symbolic evidence is insufficient |
+| UI label text, bounds, click target | UIAutomator hierarchy + `target_resolver` | <= 30 ms after hierarchy is available | Only if hierarchy is missing or contradictory |
+| OCR in screenshots | Native on-device OCR on cropped ROI, then cached text | <= 30 ms for warm small ROI; larger/full-screen OCR can exceed this | Only for semantic visual interpretation |
+| Simple visual evidence: color, shape, badge, icon-like regions | Deterministic image features or tiny CV model | <= 30 ms | Only when symbolic evidence is insufficient |
 | Ambiguous visual semantics | MiniCPM-V / VLM | seconds-class fallback | N/A |
 
 ## Implementation Notes
@@ -29,20 +29,40 @@ The 50 ms target is therefore not a model-tuning target. It is a routing target:
 
 ## Current Benchmark
 
-Command:
+Fast-path command:
 
 ```bash
-cargo run -p binderctl -- model fast-perception-bench --iterations 2000 --budget-ms 50
+cargo run -p binderctl -- model fast-perception-bench --iterations 1000 --budget-ms 30
 ```
 
 Result on the current development machine in debug build:
 
 | Fast path | P95 |
 | --- | ---: |
-| UI text extraction / OCR replacement | 0.183 ms |
-| Simple shape detection | 5.452 ms |
+| UI text extraction / OCR replacement | 0.040 ms |
+| Simple shape detection | 1.770 ms |
 
 This benchmark intentionally excludes ADB shell startup and full-screen VLM inference. It measures the hot-path processing that should run after an observation provider has supplied structured UI or a cropped image buffer.
+
+Closed-loop command:
+
+```bash
+cargo run -p binderctl -- model closed-loop-bench --iterations 1000 --budget-ms 30 --fault-every 20
+```
+
+Result on the current development machine in debug build:
+
+| Check | Result |
+| --- | ---: |
+| Closed-loop P95 | 1.902 ms |
+| Planned safe actions | 906 |
+| Corrections / unsafe actions prevented | 94 / 94 |
+| OODA cycles / task rule violations | 1000 / 0 |
+| Element-not-found faults | 49 |
+| Ambiguous-match faults | 45 |
+| Geometry drift cycles | 857 |
+
+The closed-loop benchmark injects missing-target and ambiguous-target UI faults, plus deterministic geometry drift. The expected behavior is not to tap the first candidate or fallback to VLM; it should expose the fault, request reobserve/replan, and keep the hot path under the 30 ms budget.
 
 ## Official References
 

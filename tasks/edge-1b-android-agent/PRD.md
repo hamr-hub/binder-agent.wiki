@@ -220,7 +220,7 @@
 
 | 维度 | 要求 |
 | :--- | :--- |
-| 延迟 | 本地 Tactical decision P95 ≤ 150 ms；Schema/Policy P95 延续现有 ≤ 20/10 ms 目标 |
+| 延迟 | 常规 UI tree / 确定性几何 fast path P95 ≤ 30 ms；本地 Tactical decision P95 ≤ 150 ms；Schema/Policy P95 延续现有 ≤ 20/10 ms 目标 |
 | 可靠性 | Mission 失败必须可定位到具体 Step；Adapter 崩溃不拖垮 Core |
 | 隐私 | 截图/UI dump 默认本地保存；导出需脱敏；上传云端默认关闭 |
 | 安全 | 任何 UI observation 视为不可信；prompt injection 命中直接降低置信度或拒绝 |

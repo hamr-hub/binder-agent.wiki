@@ -107,6 +107,20 @@
 
 | AC 编号 | 优先级 | 指标 | 目标 | 验证方式 |
 | :--- | :--- | :--- | :--- | :--- |
+| AC-P-0 | P0 | Fast multimodal perception P95 | UI tree / deterministic geometry fast path ≤ 30 ms；VLM 不进入常规闭环 | `binderctl model fast-perception-bench` |
+| AC-P-0.1 | P0 | Closed-loop fault correction | 缺失目标、歧义目标、几何漂移必须暴露并进入 reobserve/replan，不允许盲点第一个候选 | `binderctl model closed-loop-bench` |
+| AC-P-0.2 | P0 | Edge readiness gate | Profile、训练 manifest、bundle manifest、fast path、closed-loop 报告必须联合通过；真实验证必须要求 trained + sidecar bench | `tools/edge_model/verify_readiness.py` |
+| AC-P-0.3 | P0 | Sidecar controllability eval | 训练后 sidecar 必须通过 JSON 合同、allowed_capabilities 边界、失败重规划和注入重规划 | `tools/edge_model/evaluate_sidecar.py` |
+| AC-P-0.4 | P0 | Lab validation evidence pack | 实验室验证必须归档 SFT、训练/部署 manifest、fast path、closed-loop、readiness 和总报告 | `tools/edge_model/run_lab_validation.py` |
+| AC-P-0.5 | P0 | Real-device read-only validation | 真机验证前必须先通过只读设备状态、设备信息、battery/network 检查，且不得截图/点击/输入/解锁/启动 App | `tools/edge_model/run_real_device_validation.py` |
+| AC-P-0.6 | P0 | Android sidecar 30ms 长循环稳定性 | Android 端 sidecar 必须在真实设备运行，>=10000 次 keep-alive 请求 p95/p99/max 均 <=30ms，0 error，0 over-budget | `tools/edge_model/bench_sidecar_loop.py --iterations 10000 --reuse-connection` |
+| AC-P-0.6a | P0 | Android sidecar artifact provenance | Android sidecar 合同与 loop 报告必须引用同一 build report；本地 JAR hash、远端 JAR hash、fast-head artifact hash 必须可重新校验 | `tools/edge_model/verify_android_fast_head_deploy.py` + `tools/edge_model/verify_readiness.py` + `tools/edge_model/audit_goal_completion.py` |
+| AC-P-0.7 | P0 | UI-changing 真机闭环授权门 | 会启动 App 或点击 UI 的验证必须先通过 readiness、Binder Runtime preflight、Android Adapter capability proof、Intent policy preview，且必须显式传入批准短语；执行路径只允许 `binderctl intent`，禁止 raw ADB UI 命令；通过结果必须来自结构化 `ExecuteResult`，不能只看命令退出码 | `tools/edge_model/run_guarded_real_device_closed_loop.py --check-binder-runtime` + `binderctl preview` + `binderctl intent --json-output` |
+| AC-P-0.7a | P0 | 真机 Intent payload hash 绑定 | planned、preview、execution 三处证据必须携带同一 canonical Intent SHA-256；`planned-binder-intents.json` 文件必须与报告内嵌计划一致，防止预览/执行 payload 或计划文件漂移 | `tools/edge_model/run_guarded_real_device_closed_loop.py` + `tools/edge_model/audit_goal_completion.py` |
+| AC-P-0.7b | P0 | UI-changing 真机 ADB preflight | 即使有批准短语，执行前也必须通过 ADB 设备 preflight；最终 evidence 必须包含 get-state、设备型号、Android 版本、SDK、ABI、boot-completed | `tools/edge_model/run_guarded_real_device_closed_loop.py` + `tools/edge_model/audit_goal_completion.py` |
+| AC-P-0.7c | P0 | UI-changing 执行命令绑定 | 每个执行结果必须绑定到记录中的 `binderctl intent --json-output` 命令；命令 payload hash 必须等于 planned Intent hash；命令列表中不得存在额外或重复的 binderctl intent payload；执行结果还必须匹配命令记录的 `returncode=0`、`started_at` 和 `finished_at` | `tools/edge_model/run_guarded_real_device_closed_loop.py` + `tools/edge_model/audit_goal_completion.py` |
+| AC-P-0.7d | P0 | Final approved validation wrapper | 最终 UI-changing 真机验收只能通过 wrapper 入口触发；未提供 `--execute-approved` 和精确批准短语时必须拒绝并记录 `no_ui_actions_run=true`；批准后必须自动启动 Binder 服务、执行 guarded validator、刷新 completion audit/final status 并清理本轮服务 | `tools/edge_model/run_final_approved_validation.py` + `tools/edge_model/build_real_device_approval_packet.py` |
+| AC-P-0.7e | P0 | Final status cleanup evidence | 最终状态报告必须汇总审计、审批包、guarded evidence 和 wrapper 结果，并用实时只读检查证明 `5010/5011/8002` 无残留监听、ADB forward 仅保留预期端口、设备侧无本轮控制服务残留 | `tools/edge_model/build_final_status_report.py` |
 | AC-P-1 | P1 | Tactical decision P95 | RuleBased ≤ 50 ms；Local sidecar ≤ 150 ms | benchmark |
 | AC-P-2 | P1 | Schema 校验 P95 | ≤ 20 ms | benchmark |
 | AC-P-3 | P1 | Policy 决策 P95 | ≤ 10 ms | benchmark |
