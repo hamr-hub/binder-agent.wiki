@@ -1,12 +1,12 @@
 # com.phoenix.read 知识库构建报告
 
-运行ID: kb-1779682857
+运行ID: kb-1779700169
 
 Package: com.phoenix.read
 
 状态: completed
 
-输出目录: reports/knowledge-base/com.phoenix.read/1779682856
+输出目录: reports/knowledge-base/com.phoenix.read/1779700169
 
 输出结构:
 - 01-identity/
@@ -20,10 +20,10 @@ Package: com.phoenix.read
 
 | 步骤 | 成功 | 耗时(ms) | 说明 |
 | --- | --- | --- | --- |
-| launch | true | 260 | Launched app com.phoenix.read |
+| launch | true | 251 | Launched app com.phoenix.read |
 | signature | true | 0 | Found 1 SHA-256 signature digest(s) for com.phoenix.read (source=apk_file_sha256) |
-| ui_dump | true | 1830 | reports/knowledge-base/com.phoenix.read/1779682856/02-screens/ui_dump.json |
-| screenshot | true | 290 | reports/knowledge-base/com.phoenix.read/1779682856/02-screens/home.png |
+| ui_dump | true | 1766 | reports/knowledge-base/com.phoenix.read/1779700169/02-screens/ui_dump.json |
+| screenshot | true | 0 |  |
 
 
 无特别告警
