@@ -65,10 +65,8 @@
         "android.screen.swipe",
         "android.screen.screenshot",
         "android.screen.pull_screenshot",
-<<<<<<< HEAD
-=======
+        "android.screen.pull_screenshot",
         "android.screen.record",
->>>>>>> 00b6840 (init)
         "android.screen.ui_dump",
         "android.ui.click_text",
         "android.screen.drag_and_drop",
