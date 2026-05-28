@@ -90,6 +90,73 @@ intent.received                         (root)
 | `binder_active_sessions` | gauge | — | 并发 |
 | `binder_adapter_lock_wait_ms` | histogram | resource_class | 资源锁竞争 |
 
+### 1.3.1 Capability Reliability Report（执行可靠性画像）
+
+除低基数 Prometheus 指标外，Binder 维护一条本地 `CapabilityExecutionRecord`
+JSONL 流，用于回答“某条指令在什么设备、什么环境、什么性能场景下更可靠”。
+这条流不替代 Audit Hash Chain：Audit 证明单次执行事实不可篡改，Reliability
+Report 面向模型裁决和工程优化，记录脱敏后的环境画像、成功率、耗时分位和重复错误。
+
+#### 方案对比
+
+| 方案 | 优点 | 问题 | 结论 |
+| :--- | :--- | :--- | :--- |
+| 只从 Audit SQLite 离线聚合 | 不新增写入路径，天然有链路完整性 | Audit 需要长期保留，字段偏合规；离线聚合不适合实时给 LLM 做裁决 | 作为追溯来源，不作为在线画像主路径 |
+| Prometheus/OTel 指标直接喂给 LLM | 延迟低，适合看板 | 标签必须低基数，不能记录设备级重复错误；不适合生成可审阅报告 | 继续服务 SLO 和告警 |
+| 独立 Reliability JSONL + 聚合报告 | 本地优先、可脱敏、可按 capability/device/env 聚合，便于导出给 LLM | 需要新增写入和报告接口 | **采用**，并把 Audit ID/Intent ID 作为交叉引用 |
+
+#### 记录字段
+
+每条执行记录至少包含：
+
+- `record_id`、`observed_at`、`intent_id`、`intent_type`、`capability_id`、`capability_version`；
+- `platform`、`device_id_hash`、`host_hash`、`device_model_hint`、`device_class`、`performance_class`；
+- `runtime_env`（如 `dev-local` / `ci` / `lab-real-device`）、`adapter_version`、`os_version`、`arch`；
+- `scenario`（如 `android_app` / `android_screen` / `browser` / `phantom_trade`）；
+- `outcome`、`ok`、`failure_stage`、`failure_reason`、`duration_ms`、`adapter_duration_ms`、`lock_wait_ms`。
+
+隐私边界：
+
+- 真实设备序列号、UDID、主机名只写 SHA-256 摘要；
+- Android 型号、OS 版本、ABI 可以作为设备画像写入；
+- 参数和截图/UI dump 不进入 Reliability JSONL；需要追溯时通过 Audit/Experience 的受控引用查看。
+
+#### 聚合规则
+
+- 每个已注册 Capability 初始有效成功率为 `100%`，`attempts=0` 时标记为 `baseline`。
+- 有真实执行记录后，`success_rate = successes / attempts`；只要所有设备记录均成功，成功率仍为 `100%`。
+- 聚合维度包括 capability、platform、device_class、performance_class、runtime_env 和 scenario。
+- 同一 `device_id_hash + capability_id + failure_reason` 连续或累计出现 2 次以上，进入 `repeated_errors`，用于提示“某设备多次报错及原因”。
+- 报告给出 `avg_duration_ms`、`p95_duration_ms`、最近成功/失败时间和推荐动作：
+  - 高成功率低延迟：`prefer`;
+  - 失败率升高或重复错误：`avoid_or_replan`;
+  - 样本不足但无失败：`baseline_ok`。
+
+#### 报告产物与使用方式
+
+默认运行时记录：
+
+```bash
+BINDER_RELIABILITY_LOG=.runtime/capability-reliability.jsonl cargo run -p binderd
+```
+
+公共报告导出：
+
+```bash
+cargo run -p binderctl -- reliability report \
+  --output reports/capability-reliability/latest.json \
+  --markdown reports/capability-reliability/latest.md
+```
+
+LLM / Tactical Agent 使用方式：
+
+1. `chat` / Intent Agent 的系统上下文追加一段可信本地摘要，只包含 capability
+   成功率、样本数、P95 和重复错误，不包含用户隐私。
+2. Mission Tactical 决策的 `ObservationPack.device_state.execution_reliability`
+   写入同样的摘要，端侧模型只能在 `allowed_capabilities` 内选择更稳的方案。
+3. 报告只影响“同等安全边界内的优选顺序”，不能扩大 Capability、跳过 Policy、
+   降低 Risk，也不能把失败率当成执行授权。
+
 ### 1.4 Logs
 
 - 格式：JSON Lines，UTF-8；

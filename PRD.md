@@ -110,14 +110,14 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 | 维度 | 范围 |
 | :--- | :--- |
 | 平台 | Linux x86_64/ARM64、Windows x86_64、macOS Apple Silicon、Browser、**Android（21 项 Capability）** |
-| 核心模块 | Intent Schema、Capability Registry、Policy Engine、Execution State Machine（15 态）、SQLite Audit + 哈希链 |
+| 核心模块 | Intent Schema、Capability Registry、Policy Engine、Execution State Machine（15 态）、SQLite Audit + 哈希链、Capability Reliability Report |
 | LLM | OpenAI / Anthropic / Gemini / OpenAI-兼容（Qwen / DeepSeek / Doubao） |
 | Browser | URL alias 导航、文本验证、已知元素点击 / 填写 |
 | Linux | 系统 / 网络 / 服务 / 进程 / 受限文件读 |
 | Windows | App 打开 / 关闭、UI Inspect、系统信息 |
 | macOS | App 打开 / 关闭、Accessibility 检查、系统信息 |
 | Android | 21 项（详见 [PRD-Android §3.1](./prd/PRD-Android.md)，与 `capabilities/android/` 当前清单对齐） |
-| CLI | `binderctl chat / intent / health / capabilities / audit verify\|export / evidence pack` |
+| CLI | `binderctl chat / intent / health / capabilities / reliability report / audit verify\|export / evidence pack` |
 | **AI 工具集成** | `binder-mcp` (stdio MCP server) + 7 家宿主官方 manifest 自动生成（Claude / Codex / Gemini / Qwen / Trae / Cursor / Cline）；Hermes / OpenClaw / Continue / Aider 等 Phase 2 接入；详见 [PRD-AI-Tool-Integration](./prd/PRD-AI-Tool-Integration.md) |
 
 ### 3.2 暂缓
@@ -158,6 +158,7 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 | R3 显式确认 + 副作用预览 | ✓ |
 | R4 双因素 + 显式串 + 速率限制 | ✓（默认无 R4） |
 | 每个 Intent 落审计（含拒绝） | 100% |
+| Capability 可靠性画像 | 每个已注册 Capability 初始成功率为 100%；真实执行后按设备/环境/性能场景聚合成功率、P95 耗时和重复错误 |
 | 回滚成功率（reversible） | ≥ 95% |
 | 平台路由 | 同 Intent → 对应 Adapter |
 | 幂等 | 24h `intent_id` 去重 |
@@ -385,6 +386,7 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 | 库 | 8 crate（core / schemas / llm / rpc / hosts ×4） | `crates/` |
 | Capability YAML | Android 21 项 + Desktop / Browser / Common（Phase 1） | `capabilities/` |
 | JSON Schema | Intent / Capability / Audit / 每 Capability 自动生成 | `schemas/` |
+| Reliability Report Schema | Capability 执行成功率、设备画像、耗时和重复错误报告 | `schemas/capability-reliability-report.schema.json` |
 | 主 PRD + 8 子 PRD | 本目录 | `docs/` |
 | 测试集 | 单元 / 契约 / 对抗 / 基准 / 策略 / 合规 | `tests/` |
 | 部署 | Dockerfile / systemd unit / launchd plist / Magisk module | `packaging/` |
