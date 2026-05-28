@@ -1,0 +1,120 @@
+meta:
+  task_id: prd-opt-edge-optimization
+  title: 端侧设备自动化层性能优化任务清单
+  generated_from: docs/tasks/prd-opt-edge-optimization/tech-solution.yaml
+
+tasks:
+  - id: T0
+    title: "产出 PRD-OPT 技术方案"
+    status: done
+    files:
+      - docs/tasks/prd-opt-edge-optimization/PRD.md
+      - docs/prd/PRD-OPT.md
+      - docs/tasks/prd-opt-edge-optimization/tech-solution.md
+      - docs/tasks/prd-opt-edge-optimization/tech-solution.yaml
+      - docs/tasks/prd-opt-edge-optimization/plan.yaml
+    acceptance:
+      - "方案明确复用现有 Mission、CloudEdgeSession、TacticalAgent、Android Host 和 Runtime 安全链路。"
+      - "方案明确端侧观测、边缘决策、云端重规划的职责边界。"
+
+  - id: T1
+    title: "新增 ObservationSnapshot schema 与 Android 结构化观测 capability"
+    status: todo
+    files:
+      - crates/binder-schemas/src/mission.rs
+      - crates/binder-schemas/src/cloud_edge.rs
+      - capabilities/android/android.observation.snapshot.yaml
+      - schemas/intent.schema.json
+    acceptance:
+      - "android.observation.snapshot 为 read_only capability。"
+      - "默认输出脱敏摘要和 artifact ref，不返回完整 UI XML 或原始截图。"
+      - "schema 拒绝未知字段并覆盖 privacy/data classification/retention 字段。"
+
+  - id: T2
+    title: "实现 Android ObservationProvider"
+    status: todo
+    files:
+      - crates/binder-core/src/observation.rs
+      - crates/binder-host-android/src/lib.rs
+      - crates/binder-host-android/src/adb_backend.rs
+      - crates/binder-host-android/src/ui_dump.rs
+      - crates/binder-host-android/src/target_resolver.rs
+    acceptance:
+      - "session_observe 使用统一 provider，而不是散落串行采集逻辑。"
+      - "支持 helper cached/fresh/adb_fallback cache_status 和 latency breakdown。"
+      - "歧义目标、缺失目标、prompt injection、overlay 均写入 risk_flags。"
+
+  - id: T3
+    title: "将 Mission run 接入真实 ObservationPack"
+    status: todo
+    files:
+      - bin/binderd/src/main.rs
+      - crates/binder-core/src/observation.rs
+      - crates/binder-core/src/execution/mission.rs
+    acceptance:
+      - "run_mission 不再使用空观测作为默认闭环输入。"
+      - "每个 step 的 observe/decide/act/assess 都写入 OODA trace。"
+      - "观测失败时进入 degraded mode 或 AwaitingCloud。"
+
+  - id: T4
+    title: "实现 TacticalDecisionRouter"
+    status: todo
+    files:
+      - crates/binder-llm/src/tactical.rs
+      - crates/binder-core/src/cloud_edge.rs
+      - bin/binderd/src/main.rs
+    acceptance:
+      - "按 rule_fast_path/local_model/cloud_fallback/human_gate 路由。"
+      - "低置信度、越权 capability、risk_flags、连续失败触发 requires_replan。"
+      - "路由选择、fallback_reason、decision latency 进入 StepTelemetry。"
+
+  - id: T5
+    title: "持久化 Mission、Session 和 Experience"
+    status: todo
+    files:
+      - crates/binder-core/src/cloud_edge.rs
+      - crates/binder-core/src/experience.rs
+      - bin/binderd/src/main.rs
+      - schemas/experience-record.schema.json
+    acceptance:
+      - "daemon 重启后可查询未完成 session 和历史 telemetry。"
+      - "Experience export 仍过滤 personal/secret。"
+      - "artifact_hash 可验证，retention_policy 可执行。"
+
+  - id: T6
+    title: "扩展性能与能耗指标"
+    status: todo
+    files:
+      - crates/binder-schemas/src/cloud_edge.rs
+      - crates/binder-schemas/src/audit.rs
+      - crates/binder-schemas/src/edge_model.rs
+      - schemas/audit.schema.json
+      - schemas/edge-model-profile.schema.json
+    acceptance:
+      - "StepTelemetry 含 observe/decide/policy/adapter/verify latency breakdown。"
+      - "EdgeModelProfile 支持 cache_ttl、fallback budget、thermal_policy、battery_saver_threshold 和 ab_bucket。"
+      - "budget exceeded 不扩大权限，只触发降级或重规划。"
+
+  - id: T7
+    title: "补齐 benchmark 和真机验收"
+    status: todo
+    files:
+      - crates/binder-host-android/tests/real_device.rs
+      - crates/binder-llm/tests/tactical.rs
+      - tests/benchmark/android_realtime/
+      - tools/edge_model/
+    acceptance:
+      - "fast-perception bench 覆盖 UI tree parse + target resolver。"
+      - "closed-loop bench 覆盖缺失、歧义、geometry drift。"
+      - "real device helper cached/fresh/adb fallback latency 可报告。"
+
+  - id: T8
+    title: "CLI 与 Web 可观测性"
+    status: todo
+    files:
+      - bin/binderctl/src/main.rs
+      - web/
+    acceptance:
+      - "binderctl 可输出 mission/session performance report。"
+      - "Web Console 展示 P50/P95 latency、fallback rate、degraded mode、risk flags。"
+      - "报告不展示原始隐私 artifact。"

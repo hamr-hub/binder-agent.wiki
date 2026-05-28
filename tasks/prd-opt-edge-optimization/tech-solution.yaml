@@ -1,0 +1,330 @@
+meta:
+  task_id: prd-opt-edge-optimization
+  title: 端侧设备自动化层性能优化
+  version: v1
+  date: "2026-05-28"
+  platform: android
+  source_prd: docs/prd/PRD-OPT.md
+  task_prd: docs/tasks/prd-opt-edge-optimization/PRD.md
+  business_goal: "充分利用边缘计算优势，在不破坏 Intent-only 安全边界的前提下，降低 Android 端侧自动化闭环延迟并提升可靠性。"
+
+scope:
+  in_scope:
+    - "把 PRD-OPT 的端边云、闭环、低延迟、资源利用和持续迭代映射到现有 Binder Runtime。"
+    - "新增统一 Observation Fast Path 和 Android 结构化观测 capability。"
+    - "为 TacticalAgent 增加规则快路径、本地模型、云端重规划的路由策略。"
+    - "扩展 StepTelemetry、Audit、Experience 的性能与隐私治理字段。"
+    - "将 Mission / session / Experience 从内存 MVP 推向持久化。"
+  out_of_scope:
+    - "绕过 Capability Registry 直接执行 ADB 或 shell。"
+    - "通用 AccessibilityService 自动代办。"
+    - "默认上传原始截图、UI dump 或真实用户数据。"
+    - "端侧在线训练或自动加载未经审核的 LoRA/Skill Adapter。"
+
+current_state:
+  reusable_modules:
+    - path: crates/binder-core/src/execution/mission.rs
+      capability: "MissionExecution, AuthorityLease, degraded modes, OODA trace"
+    - path: crates/binder-core/src/cloud_edge.rs
+      capability: "CloudEdgeSessionManager, CloudDirective, StepTelemetry memory"
+    - path: crates/binder-llm/src/tactical.rs
+      capability: "RuleBasedTacticalAgent and LocalHttpTacticalAgent"
+    - path: crates/binder-schemas/src/edge_model.rs
+      capability: "EdgeModelProfile and optimization profile"
+    - path: crates/binder-host-android/src/adb_backend.rs
+      capability: "PersistentAdbBackend and UiAutomatorHelperBackend"
+    - path: crates/binder-host-android/src/target_resolver.rs
+      capability: "UI label target resolver"
+    - path: crates/binder-core/src/experience.rs
+      capability: "MVP in-memory experience store with export filtering"
+  gaps:
+    - "run_mission still uses empty_observation_for_step instead of real Android observation."
+    - "session_observe has no unified ObservationProvider, TTL policy, or latency breakdown."
+    - "Mission status and Experience are still memory-first."
+    - "Local model, rule fast path, and cloud fallback do not share an explicit budget router."
+    - "Performance metrics are not consistently attached to StepTelemetry, Audit, and web observability."
+
+ac_file_mapping:
+  - ac: AC-1
+    description: "PRD-OPT 到本项目端侧性能优化方案"
+    ac_type: docs
+    files:
+      - docs/tasks/prd-opt-edge-optimization/tech-solution.md
+      - docs/tasks/prd-opt-edge-optimization/tech-solution.yaml
+  - ac: AC-2
+    description: "端侧 Observation Fast Path 和结构化观测包"
+    ac_type: code
+    files:
+      - crates/binder-core/src/observation.rs
+      - crates/binder-schemas/src/mission.rs
+      - crates/binder-schemas/src/cloud_edge.rs
+      - crates/binder-host-android/src/lib.rs
+  - ac: AC-3
+    description: "Android 统一观测 capability，确保观测也注册化"
+    ac_type: code
+    files:
+      - capabilities/android/android.observation.snapshot.yaml
+      - crates/binder-host-android/src/lib.rs
+      - schemas/intent.schema.json
+  - ac: AC-4
+    description: "TacticalAgent 决策路由、预算、熔断和云端重规划触发"
+    ac_type: code
+    files:
+      - crates/binder-llm/src/tactical.rs
+      - crates/binder-core/src/cloud_edge.rs
+      - bin/binderd/src/main.rs
+  - ac: AC-5
+    description: "Mission 与 Session 执行状态持久化"
+    ac_type: code
+    files:
+      - crates/binder-core/src/cloud_edge.rs
+      - crates/binder-core/src/experience.rs
+      - bin/binderd/src/main.rs
+  - ac: AC-6
+    description: "StepTelemetry、Audit、Experience 增加 latency/resource/fallback 指标"
+    ac_type: code
+    files:
+      - crates/binder-schemas/src/cloud_edge.rs
+      - crates/binder-schemas/src/audit.rs
+      - crates/binder-schemas/src/mission.rs
+      - schemas/audit.schema.json
+      - schemas/experience-record.schema.json
+  - ac: AC-7
+    description: "端侧模型 Profile 增加性能、能耗、A/B 和灰度字段"
+    ac_type: code
+    files:
+      - crates/binder-schemas/src/edge_model.rs
+      - schemas/edge-model-profile.schema.json
+      - config/edge-model-qwen3-1b.example.json
+  - ac: AC-8
+    description: "端侧性能 benchmark 与真机验收门禁"
+    ac_type: code
+    files:
+      - crates/binder-host-android/tests/real_device.rs
+      - crates/binder-llm/tests/tactical.rs
+      - tests/benchmark/android_realtime/
+      - tools/edge_model/
+  - ac: AC-9
+    description: "性能指标接入 CLI 和 Observability Console"
+    ac_type: code
+    files:
+      - bin/binderctl/src/main.rs
+      - web/
+
+architecture:
+  layers:
+    device:
+      components:
+        - ObservationProvider
+        - UiAutomatorHelperBackend
+        - PersistentAdbBackend
+        - TargetResolver
+      responsibilities:
+        - "结构化观测采集、缓存、脱敏、摘要、风险标记"
+        - "低延迟输入动作和 ADB fallback 降级"
+    edge:
+      components:
+        - TacticalDecisionRouter
+        - RuleBasedTacticalAgent
+        - LocalHttpTacticalAgent
+        - ExperienceStore
+      responsibilities:
+        - "本地确定性决策、本地小模型语义判断、云端 fallback、执行记忆"
+    cloud:
+      components:
+        - Cloud Planner
+        - CloudDirective
+        - Offline Training Pipeline
+      responsibilities:
+        - "MissionPlan、重规划、待审核训练样本、数字孪生式预演"
+    runtime:
+      components:
+        - Capability Registry
+        - Policy Engine
+        - Execution FSM
+        - Verifier
+        - Rollback
+        - Audit Logger
+      responsibilities:
+        - "所有设备动作的安全执行权"
+
+new_capabilities:
+  - id: android.observation.snapshot
+    risk_level: read_only
+    reversible: false
+    requires_confirmation: false
+    purpose: "采集脱敏后的 activity、UI node summary、device state、cache status 和 artifact refs。"
+    constraints:
+      - "不得默认返回原始截图或完整 UI XML。"
+      - "原始 artifact 只能写入 BINDER_ARTIFACT_ROOTS 或临时目录。"
+      - "输出必须标记 privacy_level、data_classification、retention_policy。"
+
+data_models:
+  observation_snapshot:
+    target_files:
+      - crates/binder-schemas/src/mission.rs
+      - crates/binder-schemas/src/cloud_edge.rs
+    fields:
+      - observation_id
+      - mission_id
+      - step_id
+      - target
+      - activity
+      - ui_tree_digest
+      - ui_node_summary
+      - cache_status
+      - latency_breakdown_ms
+      - artifact_refs
+      - risk_flags
+      - privacy_level
+      - data_classification
+      - retention_policy
+  step_telemetry_extension:
+    target_file: crates/binder-schemas/src/cloud_edge.rs
+    fields:
+      - latency_breakdown_ms.observe
+      - latency_breakdown_ms.decide
+      - latency_breakdown_ms.policy
+      - latency_breakdown_ms.adapter
+      - latency_breakdown_ms.verify
+      - decision_route
+      - fallback_reason
+      - cache_status
+      - resource_usage
+      - energy_hint
+  edge_model_profile_extension:
+    target_file: crates/binder-schemas/src/edge_model.rs
+    fields:
+      - decision_route_order
+      - cache_ttl_ms
+      - max_reobserve_count
+      - cloud_fallback_budget_per_mission
+      - thermal_policy
+      - battery_saver_threshold
+      - ab_bucket
+      - rollback_on_budget_exceeded
+
+tactical_routing:
+  routes:
+    - name: rule_fast_path
+      condition: "UI tree 结构化证据充足，skill 可确定，无风险 flag。"
+      target_p95_ms: 30
+      action: "输出单个 Binder Intent。"
+    - name: local_model
+      condition: "需要轻量语义判断，ObservationPack 已脱敏。"
+      target_p95_ms: 150
+      action: "调用 LocalHttpTacticalAgent。"
+    - name: cloud_fallback
+      condition: "低置信度、prompt injection、overlay、越权 capability、连续失败。"
+      action: "返回 requires_replan 或等待 CloudDirective。"
+    - name: human_gate
+      condition: "R2+ 写动作、解锁、外部网络、输入确认类动作。"
+      action: "交给 Policy confirmation。"
+
+state_machine:
+  phases:
+    - Observe
+    - Orient
+    - Decide
+    - Act
+    - Assess
+    - Adapt
+  degraded_transitions:
+    - from: Observe
+      when: "observation_timeout"
+      to: ObservationDegraded
+    - from: Decide
+      when: "low_confidence_or_scope_violation"
+      to: AwaitingCloud
+    - from: Act
+      when: "policy_denied"
+      to: Escalated
+    - from: Assess
+      when: "verify_failed"
+      to: RollbackThenAwaitingCloud
+    - from: Any
+      when: "thermal_or_battery_low"
+      to: SafetyDegraded
+
+performance_budgets:
+  ui_tree_parse_and_resolve_p95_ms: 30
+  helper_cached_observation_p95_ms: 30
+  helper_fresh_observation_p95_ms: 120
+  adb_fallback_ui_dump_p95_ms: 2500
+  rule_based_decision_p95_ms: 10
+  local_http_tactical_decision_p95_ms: 150
+  cached_observe_decide_act_step_p95_ms: 300
+  vlm_fallback_p95_ms: 1500
+
+privacy_and_security:
+  invariants:
+    - "LLM 不直接执行设备动作。"
+    - "模型输出不得包含 shell、ADB、JavaScript 或自由命令。"
+    - "所有动作，包括观测动作，必须映射到 Capability ID。"
+    - "缓存、helper、本地模型只优化延迟，不扩大权限。"
+    - "Experience export 继续过滤 personal 和 secret 样本。"
+  manual_confirmation_required:
+    - "高风险 Capability。"
+    - "解锁、输入文本、点击确认、外部网络请求、系统设置修改。"
+    - "导出原始截图、UI dump、审计日志或 Experience 到共享目录。"
+
+rollout:
+  phases:
+    - id: P0
+      title: "方案固化"
+      deliverables:
+        - docs/tasks/prd-opt-edge-optimization/tech-solution.md
+        - docs/tasks/prd-opt-edge-optimization/tech-solution.yaml
+        - docs/tasks/prd-opt-edge-optimization/plan.yaml
+    - id: P1
+      title: "ObservationProvider 与 android.observation.snapshot"
+      deliverables:
+        - capabilities/android/android.observation.snapshot.yaml
+        - "ObservationSnapshot schema and tests"
+    - id: P2
+      title: "TacticalDecisionRouter"
+      deliverables:
+        - "route budgets"
+        - "fallback telemetry"
+        - "circuit breaker"
+    - id: P3
+      title: "SQLite mission/session/experience store"
+      deliverables:
+        - "durable session state"
+        - "durable experience export"
+    - id: P4
+      title: "Edge model performance and energy policy"
+      deliverables:
+        - "A/B fields"
+        - "thermal policy"
+        - "battery saver thresholds"
+    - id: P5
+      title: "CLI/Web observability"
+      deliverables:
+        - "binderctl performance report"
+        - "web latency and fallback panels"
+
+validation:
+  static:
+    - "cargo fmt --all -- --check"
+    - "git diff --check"
+  targeted_tests:
+    - "cargo test -p binder-schemas --locked"
+    - "cargo test -p binder-core --locked"
+    - "cargo test -p binder-llm --locked"
+    - "cargo test -p binder-host-android --locked"
+  performance:
+    - "cargo run -p binderctl -- model fast-perception-bench --iterations 1000 --budget-ms 30"
+    - "cargo run -p binderctl -- model closed-loop-bench --iterations 1000 --budget-ms 30 --fault-every 20"
+  real_device_optional:
+    - "cargo test -p binder-host-android --test real_device realdev_describe_host -- --ignored --nocapture"
+
+risks:
+  - risk: "helper cache 过期导致误判"
+    mitigation: "所有 cache hit 写入 cache_age_ms；写动作前按 capability 风险决定是否强制 fresh observation。"
+  - risk: "本地模型低置信度仍给出动作"
+    mitigation: "TacticalDecisionRouter 对 confidence、allowed_capabilities、risk_flags 做硬校验。"
+  - risk: "性能优化绕过审计"
+    mitigation: "新增 android.observation.snapshot capability，观测和执行都进入 Runtime 链路。"
+  - risk: "Experience 持久化带来隐私堆积"
+    mitigation: "强制 classification、retention_policy、artifact_hash、redaction_profile、training_eligibility。"
