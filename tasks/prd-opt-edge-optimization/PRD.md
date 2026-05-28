@@ -26,7 +26,7 @@
 | `session_observe` 串行且散落 | 难以复用、度量和降级 | 抽象 ObservationProvider |
 | 无统一战术路由 | 本地模型、规则、云端 fallback 边界不清 | 新增 TacticalDecisionRouter |
 | telemetry 不够细 | 无法定位延迟瓶颈 | 增加 latency breakdown |
-| Experience 内存态 | 无法长期优化和断点恢复 | SQLite 持久化 |
+| CloudEdgeSession 已有 SQLite 初版，Mission status / ExperienceStore 仍偏内存态 | 长期优化、断点恢复和 retention 执行仍不完整 | 补齐 SQLite 持久化与隐私治理 |
 | 性能策略不完整 | 无 A/B、能耗、热状态、fallback budget | 扩展 EdgeModelProfile |
 
 ## 3. 用户故事
@@ -38,6 +38,7 @@
 | US-3 | 常见 UI 定位不依赖慢速 VLM。 | UI tree + target resolver 热路径 P95 <= 30ms。 |
 | US-4 | 本地模型不稳定时不会误操作。 | 低置信度、越权、风险标记触发 replan/pause。 |
 | US-5 | 研究者可导出脱敏轨迹优化模型。 | personal/secret 样本默认不可导出。 |
+| US-6 | 真机操控同花顺期货通时，我希望系统能启动和导航观察，但不会自动实盘下单。 | `com.hexin.android.futures` 只允许 launch、脱敏 observation、低风险确认点击和 `submitted=false` 的本地订单草稿。 |
 
 ## 4. 功能需求
 
@@ -53,6 +54,7 @@
 | FR-8 | Mission/session/experience SQLite 持久化 | P1 |
 | FR-9 | EdgeModelProfile 增加性能、能耗、A/B、灰度字段 | P1 |
 | FR-10 | CLI 和 Web 增加性能报告 | P1/P2 |
+| FR-11 | 同花顺期货通进入 Phantom trading app allowlist 和真机验收边界 | P0 |
 
 ## 5. 安全边界
 
@@ -62,6 +64,7 @@
 - helper、cache、本地模型只优化延迟，不扩大权限。
 - Mission authority lease 只能收窄权限，不能替代高风险人工确认。
 - 原始截图、完整 UI dump、审计库和训练样本默认不上传、不公开、不提交。
+- 同花顺期货通能力不得提交、确认、撤单、转账或输入密码；订单相关 capability 只能生成 `dry_run_only=true` 且 `submit_allowed=false` 的 Binder 侧草稿。
 
 ## 6. 验收指标
 
@@ -77,15 +80,16 @@
 
 ## 7. 发布切片
 
-| 阶段 | 内容 |
-| --- | --- |
-| P0 | PRD、技术方案、plan 固化 |
-| P1 | ObservationSnapshot + `android.observation.snapshot` |
-| P2 | Mission 接入真实 ObservationPack |
-| P3 | TacticalDecisionRouter |
-| P4 | SQLite 持久化 |
-| P5 | CLI/Web 性能可观测 |
-| P6 | 真机和 AndroidWorld benchmark |
+| 阶段 | 内容 | 验收摘要 |
+| --- | --- | --- |
+| P0 | PRD、技术方案、plan 固化 | 文档和任务拆分可评审 |
+| P1 | ObservationSnapshot + `android.observation.snapshot` | 结构化脱敏观测 capability 可验证 |
+| P2 | Mission 接入真实 ObservationPack | Mission step 消费真实观测 |
+| P3 | TacticalDecisionRouter | rule/local/cloud/human gate 有路由证据 |
+| P4 | SQLite 持久化 | session/mission/experience 可恢复 |
+| P5 | CLI/Web 性能可观测 | P50/P95/fallback/degraded 可报告 |
+| P6 | 真机和 AndroidWorld benchmark | 真机只读和 benchmark 证据齐全 |
+| P6a | 同花顺期货通 guarded 真机闭环 | 默认只读 preflight；精确批准后只通过 Binder Intent 执行 launch、低风险导航和脱敏 observation。 |
 
 ## 8. 对应实现任务
 

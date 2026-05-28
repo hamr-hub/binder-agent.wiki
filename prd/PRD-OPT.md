@@ -31,12 +31,12 @@
 
 但现状仍偏“可跑通”而不是“端侧优化闭环”：
 
-1. `run_mission` 默认使用 `empty_observation_for_step`，多步任务没有真正消费 Android 实时观测。
-2. `session_observe` 中的设备信息、网络、电量、UI dump 串行采集，缺少统一 ObservationProvider、TTL、缓存策略和 latency breakdown。
-3. TacticalAgent 的规则路径、本地模型路径、云端重规划路径尚未被一个明确的 router 统一管理。
-4. Mission 状态、CloudEdgeSession memory、Experience 仍偏内存实现，无法支撑长期任务、断点恢复和持续优化。
-5. 性能指标和 benchmark 已有雏形，但还没有进入统一的 StepTelemetry、Audit、Evidence Pack 和 Web Console。
-6. EdgeModelProfile 有基础优化字段，但缺少能耗、热状态、A/B、灰度、fallback budget 等产品级策略。
+1. `run_mission` 已在每步决策前通过统一 ObservationProvider 构建脱敏 `ObservationPack`，并记录 observe/orient/decide/act/assess/adapt OODA 阶段；失败降级和持久化 telemetry 贯通仍需补齐。
+2. `session_observe` 已开始收敛到统一 ObservationProvider 和 `android.observation.snapshot` 快路径，但 TTL、预算、helper cache 策略和 telemetry 贯通仍需完善。
+3. TacticalAgent 已有 `TacticalDecisionRouter` 初版，能在规则快路径、本地模型、云端 fallback 和人审门控之间路由，并已加入 fallback budget 与本地模型熔断；能耗策略与运行时 fallback rate 仍需补齐。
+4. CloudEdgeSession snapshot、memory event 和 StepTelemetry 已具备 SQLite 持久化初版；传统 Mission status 和 ExperienceStore 仍偏内存实现，断点恢复与 retention 执行仍需补齐。
+5. Session `StepTelemetry` 已开始携带 route/fallback、total/adapter latency 和 observation cache status；`binderctl session report` 已可输出 P50/P95、fallback、degraded mode 和 risk flags 摘要，Audit、Evidence Pack 和 Web Console 仍未完整接入。
+6. EdgeModelProfile 已补充 cache TTL、fallback budget、热状态、电量阈值和 A/B bucket 等策略字段，但这些字段还需进一步接入运行时调度与 Web 可观测性。
 
 ## 2. 产品定位
 
@@ -113,6 +113,29 @@ User / AI Tool Host
 - 扩展 `StepTelemetry`，记录 observe、decide、policy、adapter、verify 分段耗时。
 - 扩展 `ExperienceRecord`，记录 fallback reason、cache status、privacy、retention、artifact hash 和 training eligibility。
 - 扩展 CLI，支持 mission/session performance report。
+
+### 6.1.1 同花顺期货通真机适配范围
+
+同花顺期货通属于金融交易 App，PRD-OPT 的真机目标是“可控、可审计地操控到只读观测和草稿准备边界”，不是自动实盘下单。
+
+MVP 允许：
+
+- 通过 `android.app.launch` 启动 `com.hexin.android.futures`。
+- 通过 `android.observation.snapshot` 和 `phantom.trading_app.observe` 获取脱敏 UI 摘要、前台包匹配、风险标记和 latency 证据。
+- 在人工授权和 capability allowlist 内点击低风险导航入口，例如首页、行情、自选、我的；点击能力仍保持 R2 confirmation。
+- 通过 `phantom.trade.prepare_order_ticket` 生成 Binder 侧订单草稿和 review checklist，且必须保持 `dry_run_only=true`、`submit_allowed=false`。
+
+MVP 禁止：
+
+- 自动提交、确认、撤单、银期转账、输入密码、保存条件单或发起任何实盘 broker-side 动作。
+- 将原始截图、完整 UI XML、账户号、资金、持仓或保证金明细直接交给模型。
+- 在未验证包名前台匹配、签名/版本证据、lockscreen/overlay 状态和 audit 链路前执行 UI-changing 真机步骤。
+
+验收必须区分三层证据：
+
+- 只读证据：设备信息、电量/网络、包存在、签名摘要、前台包和脱敏 observation snapshot。
+- 低风险导航证据：显式批准后通过 Binder Intent 点击导航入口，执行前后均有 observation 和 audit。
+- 金融边界证据：订单相关能力只能产生本地草稿和人工复核清单，测试结果必须证明 `submitted=false`。
 
 ### 6.2 Phase 2 范围
 
@@ -297,6 +320,7 @@ User / AI Tool Host
 | `BINDER_TACTICAL_BASE_URL` | unset | 启用本地模型 sidecar |
 | `BINDER_TACTICAL_ROUTE_ORDER` | `rule,local,cloud` | Tactical 路由顺序 |
 | `BINDER_CLOUD_FALLBACK_MAX_PER_MISSION` | 3 | 单 Mission 云端重规划预算 |
+| `BINDER_CLOUD_EDGE_DB` | `.runtime/cloud_edge.db` | CloudEdgeSession、memory event 和 StepTelemetry SQLite 存储 |
 | `BINDER_EXPERIENCE_STORE` | `memory` | `memory` / `sqlite` |
 | `BINDER_BATTERY_SAVER_THRESHOLD` | 20 | 低电量降级阈值 |
 | `BINDER_THERMAL_DEGRADED` | true | 过热时进入 SafetyDegraded |

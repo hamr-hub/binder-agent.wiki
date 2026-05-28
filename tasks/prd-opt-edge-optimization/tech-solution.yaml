@@ -15,18 +15,20 @@ scope:
     - "为 TacticalAgent 增加规则快路径、本地模型、云端重规划的路由策略。"
     - "扩展 StepTelemetry、Audit、Experience 的性能与隐私治理字段。"
     - "将 Mission / session / Experience 从内存 MVP 推向持久化。"
+    - "把同花顺期货通纳入 Phantom trading app 的只读观测、显式确认导航和 submitted=false 草稿边界。"
   out_of_scope:
     - "绕过 Capability Registry 直接执行 ADB 或 shell。"
     - "通用 AccessibilityService 自动代办。"
     - "默认上传原始截图、UI dump 或真实用户数据。"
     - "端侧在线训练或自动加载未经审核的 LoRA/Skill Adapter。"
+    - "自动提交、确认、撤单、银期转账、输入密码或保存实盘交易委托。"
 
 current_state:
   reusable_modules:
     - path: crates/binder-core/src/execution/mission.rs
       capability: "MissionExecution, AuthorityLease, degraded modes, OODA trace"
     - path: crates/binder-core/src/cloud_edge.rs
-      capability: "CloudEdgeSessionManager, CloudDirective, StepTelemetry memory"
+      capability: "CloudEdgeSessionManager, CloudDirective, StepTelemetry memory plus initial SQLite store"
     - path: crates/binder-llm/src/tactical.rs
       capability: "RuleBasedTacticalAgent and LocalHttpTacticalAgent"
     - path: crates/binder-schemas/src/edge_model.rs
@@ -38,11 +40,12 @@ current_state:
     - path: crates/binder-core/src/experience.rs
       capability: "MVP in-memory experience store with export filtering"
   gaps:
-    - "run_mission still uses empty_observation_for_step instead of real Android observation."
-    - "session_observe has no unified ObservationProvider, TTL policy, or latency breakdown."
-    - "Mission status and Experience are still memory-first."
-    - "Local model, rule fast path, and cloud fallback do not share an explicit budget router."
-    - "Performance metrics are not consistently attached to StepTelemetry, Audit, and web observability."
+    - "run_mission now builds a redacted ObservationPack through the unified ObservationProvider and records observe/orient/decide/act/assess/adapt OODA phases; degraded-state handling and durable telemetry plumbing remain incomplete."
+    - "session_observe now has an AdapterObservationProvider and android.observation.snapshot fast path, but TTL policy, helper cache budget, and telemetry plumbing remain incomplete."
+    - "CloudEdgeSession snapshot, memory events, and StepTelemetry now have an initial SQLite store; legacy Mission status and ExperienceStore retention execution are still memory-first."
+    - "TacticalDecisionRouter now covers rule fast path, local model, cloud fallback, human gate, fallback budget, and local-model circuit breaker; energy policy and runtime fallback-rate observability remain incomplete."
+    - "Session StepTelemetry now carries route/fallback, total/adapter latency, and observation cache status where available; binderctl session report can summarize P50/P95, fallback, degraded mode, and risk flags, while Audit and web observability are still incomplete."
+    - "Phantom trading app 配置已包含同花顺期货通，但 capability allowlist 和真机验收边界需要同步。"
 
 ac_file_mapping:
   - ac: AC-1
@@ -109,7 +112,22 @@ ac_file_mapping:
     ac_type: code
     files:
       - bin/binderctl/src/main.rs
+      - bin/binderd/src/main.rs
+      - crates/binder-core/src/cloud_edge.rs
+      - crates/binder-rpc/src/lib.rs
       - web/
+  - ac: AC-10
+    description: "同花顺期货通只读观测与金融动作边界"
+    ac_type: code
+    files:
+      - config/phantom-futures.example.json
+      - capabilities/android/phantom.trading_app.observe.yaml
+      - capabilities/android/phantom.trade.account.observe.yaml
+      - capabilities/android/phantom.trade.pending_orders.observe.yaml
+      - capabilities/android/phantom.trade.order_ticket.observe.yaml
+      - capabilities/android/phantom.trade.draft_condition_order.yaml
+      - capabilities/android/phantom.trade.prepare_order_ticket.yaml
+      - crates/binder-host-android/src/lib.rs
 
 architecture:
   layers:
@@ -158,6 +176,34 @@ new_capabilities:
       - "不得默认返回原始截图或完整 UI XML。"
       - "原始 artifact 只能写入 BINDER_ARTIFACT_ROOTS 或临时目录。"
       - "输出必须标记 privacy_level、data_classification、retention_policy。"
+
+trading_app_boundaries:
+  ths_futures:
+    display_name: 同花顺期货通
+    package_name: com.hexin.android.futures
+    allowed:
+      - "android.app.launch 启动 App 并验证前台包。"
+      - "android.observation.snapshot / phantom.trading_app.observe 输出脱敏摘要、digest 和 risk flags。"
+      - "android.ui.click_text 仅用于显式确认后的低风险导航入口。"
+      - "phantom.trade.prepare_order_ticket 只生成本地 review checklist 和 submitted=false 草稿。"
+    forbidden:
+      - "提交、确认、撤单、银期转账、输入密码、保存条件单或任何 broker-side 实盘动作。"
+      - "把完整 UI XML、原始截图、账户号、资金、持仓或保证金明细直接传入模型。"
+    validation_order:
+      - "device_readonly_preflight"
+      - "package_signature_digest"
+      - "app_launch"
+      - "observation_snapshot"
+      - "trading_app_observe"
+      - "approved_low_risk_navigation"
+      - "post_action_observation_verify"
+    guarded_validator:
+      path: tools/phantom/run_guarded_ths_futures_validation.py
+      default_behavior: "read-only ADB preflight, package signature planned Intent, planned Binder Intents, no UI actions"
+      approval_phrase: I_APPROVE_BINDER_THS_FUTURES_LOW_RISK_NAVIGATION_ON_TEST_DEVICE
+      approval_source: user
+      approved_behavior: "start or reuse Android Adapter and binderd, then execute only binderctl intent --json-output planned Intents, with android.app.signature_digest before launch"
+      no_raw_adb_ui_actions: true
 
 data_models:
   observation_snapshot:
@@ -318,6 +364,8 @@ validation:
     - "cargo run -p binderctl -- model closed-loop-bench --iterations 1000 --budget-ms 30 --fault-every 20"
   real_device_optional:
     - "cargo test -p binder-host-android --test real_device realdev_describe_host -- --ignored --nocapture"
+    - "cargo test -p binder-host-android --test real_device realdev_battery_and_network -- --ignored --nocapture"
+    - "python3 tools/phantom/run_guarded_ths_futures_validation.py --device <adb-serial> --navigation-label 行情"
 
 risks:
   - risk: "helper cache 过期导致误判"

@@ -19,21 +19,40 @@ tasks:
 
   - id: T1
     title: "新增 ObservationSnapshot schema 与 Android 结构化观测 capability"
-    status: todo
+    status: in_progress
     files:
       - crates/binder-schemas/src/mission.rs
       - crates/binder-schemas/src/cloud_edge.rs
       - capabilities/android/android.observation.snapshot.yaml
+      - schemas/observation-snapshot.schema.json
       - schemas/intent.schema.json
     acceptance:
       - "android.observation.snapshot 为 read_only capability。"
       - "默认输出脱敏摘要和 artifact ref，不返回完整 UI XML 或原始截图。"
       - "schema 拒绝未知字段并覆盖 privacy/data classification/retention 字段。"
 
+  - id: T1a
+    title: "接入同花顺期货通只读观测与金融边界"
+    status: in_progress
+    files:
+      - config/phantom-futures.example.json
+      - capabilities/android/phantom.trading_app.observe.yaml
+      - capabilities/android/phantom.trade.account.observe.yaml
+      - capabilities/android/phantom.trade.pending_orders.observe.yaml
+      - capabilities/android/phantom.trade.order_ticket.observe.yaml
+      - capabilities/android/phantom.trade.draft_condition_order.yaml
+      - capabilities/android/phantom.trade.prepare_order_ticket.yaml
+      - crates/binder-host-android/src/lib.rs
+    acceptance:
+      - "`com.hexin.android.futures` 在 Phantom trading app allowlist 中。"
+      - "同花顺期货通只允许 launch、脱敏 observation、人工确认点击和 submitted=false 的本地草稿。"
+      - "真机验收必须先跑只读包/签名/前台观测，再跑显式批准的低风险导航。"
+
   - id: T2
     title: "实现 Android ObservationProvider"
-    status: todo
+    status: in_progress
     files:
+      - bin/binderd/src/main.rs
       - crates/binder-core/src/observation.rs
       - crates/binder-host-android/src/lib.rs
       - crates/binder-host-android/src/adb_backend.rs
@@ -46,7 +65,7 @@ tasks:
 
   - id: T3
     title: "将 Mission run 接入真实 ObservationPack"
-    status: todo
+    status: in_progress
     files:
       - bin/binderd/src/main.rs
       - crates/binder-core/src/observation.rs
@@ -58,7 +77,7 @@ tasks:
 
   - id: T4
     title: "实现 TacticalDecisionRouter"
-    status: todo
+    status: in_progress
     files:
       - crates/binder-llm/src/tactical.rs
       - crates/binder-core/src/cloud_edge.rs
@@ -70,11 +89,12 @@ tasks:
 
   - id: T5
     title: "持久化 Mission、Session 和 Experience"
-    status: todo
+    status: in_progress
     files:
       - crates/binder-core/src/cloud_edge.rs
       - crates/binder-core/src/experience.rs
       - bin/binderd/src/main.rs
+      - README.md
       - schemas/experience-record.schema.json
     acceptance:
       - "daemon 重启后可查询未完成 session 和历史 telemetry。"
@@ -83,7 +103,7 @@ tasks:
 
   - id: T6
     title: "扩展性能与能耗指标"
-    status: todo
+    status: in_progress
     files:
       - crates/binder-schemas/src/cloud_edge.rs
       - crates/binder-schemas/src/audit.rs
@@ -97,22 +117,29 @@ tasks:
 
   - id: T7
     title: "补齐 benchmark 和真机验收"
-    status: todo
+    status: in_progress
     files:
       - crates/binder-host-android/tests/real_device.rs
       - crates/binder-llm/tests/tactical.rs
       - tests/benchmark/android_realtime/
       - tools/edge_model/
+      - tools/phantom/run_guarded_ths_futures_validation.py
     acceptance:
       - "fast-perception bench 覆盖 UI tree parse + target resolver。"
       - "closed-loop bench 覆盖缺失、歧义、geometry drift。"
       - "real device helper cached/fresh/adb fallback latency 可报告。"
+      - "同花顺期货通 guarded validator 默认只读 preflight，未提供精确批准短语时 no_ui_actions_run=true。"
+      - "planned Intents 在任何 UI-changing action 前必须先包含 android.app.signature_digest。"
+      - "批准后 UI-changing 路径只允许通过 binderctl intent 执行 launch、低风险导航和前后 observation。"
 
   - id: T8
     title: "CLI 与 Web 可观测性"
-    status: todo
+    status: in_progress
     files:
       - bin/binderctl/src/main.rs
+      - bin/binderd/src/main.rs
+      - crates/binder-core/src/cloud_edge.rs
+      - crates/binder-rpc/src/lib.rs
       - web/
     acceptance:
       - "binderctl 可输出 mission/session performance report。"

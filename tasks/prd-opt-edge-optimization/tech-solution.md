@@ -35,11 +35,11 @@ Observation Fast Path
 
 主要缺口：
 
-1. `run_mission` 当前使用 `empty_observation_for_step`，Mission 闭环未真正消费 Android 观测。
-2. `session_observe` 直接串行执行多个 capability，缺少统一 ObservationProvider、TTL、预算、结构化节点摘要和 latency breakdown。
-3. Experience 和 mission status 仍偏内存态，重启后丢失，不利于持续优化和训练样本治理。
-4. 本地模型、规则 fast path、云端 replan 之间没有明确的路由策略、fallback rate 和能耗策略。
-5. 性能指标散落在文档和 bench 命令中，尚未进入统一的 StepTelemetry / audit / observability console。
+1. `run_mission` 已在每步决策前通过统一 ObservationProvider 构建脱敏 `ObservationPack`，并记录 observe/orient/decide/act/assess/adapt OODA 阶段；失败降级和持久化 telemetry 贯通仍需补齐。
+2. `session_observe` 已接入 `AdapterObservationProvider` 和 `android.observation.snapshot` 快路径，但 TTL、预算、helper cache 策略和 telemetry 贯通仍未完成。
+3. CloudEdgeSession snapshot、memory event 和 StepTelemetry 已具备 SQLite 持久化初版，重启后可恢复 session/report/export 所需状态；传统 Mission status、ExperienceStore retention 执行仍需补齐。
+4. `TacticalDecisionRouter` 初版已覆盖 rule fast path、local model、cloud fallback、human gate、fallback budget 和本地模型熔断，但能耗策略与运行时 fallback rate 可观测性尚未完整产品化。
+5. Session `StepTelemetry` 已开始携带 route/fallback、total/adapter latency 和 observation cache status；`binderctl session report` 已可输出 session 级 P50/P95、fallback、degraded 和 risk flag 摘要，audit / Web observability console 仍未完整接入。
 
 ## 3. AC -> 文件映射确认
 
@@ -82,6 +82,19 @@ flowchart TD
 - `parse_ui_nodes` 和 `resolve_text_target` 继续作为 UI label fast path；歧义、缺失、geometry drift 不自动退化为坐标点击，而是触发 reobserve 或 replan。
 - 截图、OCR、VLM 只作为 fallback。默认 Mission 不上传原始截图和 UI dump；只上传脱敏摘要或本地 artifact ref。
 - 动作通道继续使用 `PersistentAdbBackend` / helper 输入方法；ADB fallback 要标记 `adapter_degraded`。
+
+### 4.1.1 同花顺期货通控制边界
+
+`com.hexin.android.futures` 进入 Phantom trading app profile 后，Android 自动化层按金融 App 分级处理：
+
+- R0：`android.observation.snapshot`、`phantom.trading_app.observe`、账户/委托/订单页只读观测。输出必须是脱敏摘要、digest、risk flags 和 artifact refs，不嵌入完整 UI XML。
+- R1：`android.app.launch` 启动 App。执行后必须验证前台包或 UI dump package。
+- R2：`android.ui.click_text` 只用于低风险导航入口，必须有 confirmation 和前后 observation。
+- R4：`phantom.trade.prepare_order_ticket` 和 `phantom.trade.draft_condition_order` 只能生成 Binder 侧草稿，参数强制 `dry_run_only=true`、`submit_allowed=false`，不得点击提交、确认、撤单、银期转账或密码控件。
+
+真机验收顺序固定为：设备只读 preflight -> 包存在/签名摘要 -> launch -> observation snapshot -> 只读 trading app observe -> 显式批准的导航点击 -> observation verify。任何下单相关验证只证明 `submitted=false` 和 review checklist，不作为 broker-side action。
+
+新增 `tools/phantom/run_guarded_ths_futures_validation.py` 作为同花顺期货通专用入口。默认模式只执行 ADB 只读 preflight、生成 `planned-binder-intents.json` 和报告；planned Intents 必须先包含 `android.app.signature_digest`，再进入 launch 和导航链路。未提供 `--execute-approved --approval-phrase I_APPROVE_BINDER_THS_FUTURES_LOW_RISK_NAVIGATION_ON_TEST_DEVICE --approval-source user` 时必须保持 `no_ui_actions_run=true`。批准后脚本自动启动或复用 Android Adapter / `binderd`，并且所有签名读取、launch、导航点击和观测都通过 `binderctl intent --json-output` 执行，不发送 raw ADB UI 命令。
 
 ### 4.2 边缘计算层
 
