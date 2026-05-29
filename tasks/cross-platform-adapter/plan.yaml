@@ -1,0 +1,74 @@
+meta:
+  task_id: cross-platform-adapter
+  title: Cross-Platform Adapter MVP 执行计划
+  source: docs/superpowers/specs/2026-05-29-cross-platform-adapter-mvp-design.md
+  status: in_progress
+  updated_by: codex
+
+tasks:
+  - id: T1
+    title: 完成 core 兼容映射
+    status: done
+    files:
+      - bin/binderd/src/main.rs
+    acceptance:
+      - browser/linux/darwin/windows spec ID 在 normalize 级别可映射到既有实现 ID
+      - 预览与执行入口均走同一映射路径
+      - 映射测试覆盖全部 spec ID
+
+  - id: T2
+    title: 新增 cross-platform capability alias YAML
+    status: done
+    files:
+      - capabilities/browser/click_element.yaml
+      - capabilities/browser/fill_field.yaml
+      - capabilities/linux/linux.system_info.yaml
+      - capabilities/linux/linux.network.yaml
+      - capabilities/linux/linux.service_status.yaml
+      - capabilities/linux/linux.process_list.yaml
+      - capabilities/linux/linux.file_read.yaml
+      - capabilities/darwin/darwin.app.open.yaml
+      - capabilities/darwin/darwin.app.close.yaml
+      - capabilities/darwin/darwin.accessibility_check.yaml
+      - capabilities/darwin/darwin.system_info.yaml
+      - capabilities/darwin/darwin.clipboard.read.yaml
+      - capabilities/windows/windows.app.open.yaml
+      - capabilities/windows/windows.app.close.yaml
+      - capabilities/windows/windows.ui.inspect.yaml
+      - capabilities/windows/windows.system_info.yaml
+      - capabilities/windows/windows.clipboard.read.yaml
+    acceptance:
+      - 新文件可被 loader 解析，无 schema 错误
+      - 与既有 host binding 一一对应且不新增 host 实现路径
+
+  - id: T3
+    title: 补齐 Android precheck 安全测试
+    status: done
+    files:
+      - crates/binder-host-android/src/lib.rs
+    acceptance:
+      - overlay 告警阻断 write 类能力并返回 blocked_by_overlay
+      - advanced_protection_mode=1 阻断 write 类能力并返回 blocked_by_advanced_protection
+      - 只读能力在上述告警下仍可通过 precheck
+
+  - id: T4
+    title: 产出文档与验收报告
+    status: done
+    files:
+      - docs/tasks/cross-platform-adapter/PRD.md
+      - docs/tasks/cross-platform-adapter/TECH-SOLUTION.md
+      - docs/tasks/cross-platform-adapter/plan.yaml
+      - docs/tasks/cross-platform-adapter/ACCEPTANCE-REPORT.md
+    acceptance:
+      - PRD、TECH-SOLUTION、plan、ACCEPTANCE-REPORT 四件套成文
+      - 明确未执行与执行阻塞项（含真机）
+
+  - id: T5
+    title: 真机验收
+    status: blocked
+    blocking_reason: adb 未安装 / 无可用设备（当前环境：command not found: adb）
+    files:
+      - docs/tasks/cross-platform-adapter/ACCEPTANCE-REPORT.md
+    acceptance:
+      - 复测 overlay / AAPM precheck 在真机下触发与审计输出
+      - 验证 spec intent_id 与 adapter 现网行为闭环
