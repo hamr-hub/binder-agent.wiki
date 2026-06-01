@@ -1,0 +1,71 @@
+meta:
+  task_id: capability-skill-sdk
+  title: Capability / Skill SDK execution plan
+  source: docs/superpowers/specs/2026-05-29-capability-skill-sdk-design.md
+  status: done
+  updated_by: codex
+
+tasks:
+  - id: D1
+    title: SDK and cargo scaffolding
+    status: done
+    files:
+      - crates/binder-sdk
+      - bin/cargo-binder
+    acceptance:
+      - cargo binder new generates capability.yaml, schema.json, provider, rollback, mock test, binder-skill.json, and CI
+      - generated crate passes cargo test
+
+  - id: D2
+    title: Skill pack signing and verification
+    status: done
+    files:
+      - crates/binder-core/src/skill.rs
+      - bin/binderctl/src/main.rs
+    acceptance:
+      - binderctl skill pack/sign/verify works
+      - unsigned packs are rejected by default
+      - cosign-style offline and ed25519 round trips pass
+
+  - id: D3
+    title: Local marketplace
+    status: done
+    files:
+      - crates/binder-core/src/marketplace.rs
+      - schemas/marketplace-index.schema.json
+    acceptance:
+      - add verifies signature before indexing
+      - list/remove/update/mirror operate on local file index
+
+  - id: D4
+    title: Capability overlay and rollback
+    status: done
+    files:
+      - crates/binder-core/src/capability_overlay.rs
+      - crates/binder-core/src/capability/registry.rs
+      - bin/binderd/src/main.rs
+    acceptance:
+      - signed pack activation writes active version and ledger
+      - rollback switches to previous version
+      - binderd loads active overlay capabilities at startup
+
+  - id: D5
+    title: Experience-to-skill compiler
+    status: done
+    files:
+      - crates/binder-core/src/experience_skill.rs
+      - schemas/skill-draft.schema.json
+    acceptance:
+      - SQLite and JSONL sources are supported
+      - output drafts are pending_review and PII-scrubbed
+
+  - id: D6
+    title: Documentation and acceptance report
+    status: done
+    files:
+      - docs/tasks/capability-skill-sdk/PRD.md
+      - docs/tasks/capability-skill-sdk/TECH-SOLUTION.md
+      - docs/tasks/capability-skill-sdk/ACCEPTANCE-REPORT.md
+    acceptance:
+      - PRD, tech solution, plan, and acceptance report are present
+      - verification commands and evidence paths are recorded

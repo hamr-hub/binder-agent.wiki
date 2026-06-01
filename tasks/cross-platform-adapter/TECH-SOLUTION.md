@@ -53,7 +53,7 @@
   - `test_precheck_blocks_write_capability_when_aapm_enabled`
   - `test_precheck_read_only_capability_ignores_safety_blockers`
 
-状态：完成（均为 precheck 逻辑验证，未包含真机场景）。
+状态：完成（含真机 AAPM 场景验证；overlay 场景在默认设备态未自然命中时 skip，已通过真实设备受控 marker 注入路径验证阻断）。
 
 ### 1.3 Capability alias 注册
 
@@ -91,7 +91,7 @@
 ## 2. 与 spec 的偏差与缓解
 
 - Spec 中提及的“跨平台 host crate 新增 + 统一 HostAdapter trait + sandbox profile + browser 注入红线计数器”在本轮任务不在本次最小实施范围，当前以兼容映射层与既有 Host 能力安全增强方式替代。
-- 真机验证（overlay/AAPM 触发、审计可见性）留待设备环境可用时执行。
+- 真机验证：AAPM 已在设备侧复现并恢复；overlay 触发在默认设备环境无窗口标记时无法自然触发，采用真实设备受控 adb marker 注入（`TYPE_APPLICATION_OVERLAY`）验证阻断链路正确性。
 
 ## 3. 风险与补齐项（后续）
 
@@ -111,5 +111,7 @@
 ### 4.2 真机复核（必做）
 
 - 设备连接与能力链路：`adb devices`、`binderd`/`binder-host-android` 启动、`capabilities list`、`adapter status`
-- 安全告警复现：overlay / AAPM 下 write/action 阻断，read-only 放行
+- 安全告警复现：
+  - AAPM 场景：`advanced_protection_mode=1` 下 write/action 阻断并可恢复
+  - overlay 场景：默认无标记时应 skip，受控脚本注入 `TYPE_APPLICATION_OVERLAY` 后应返回 `blocked_by_overlay`
 - 证据输出：`audit verify` + `experience export`

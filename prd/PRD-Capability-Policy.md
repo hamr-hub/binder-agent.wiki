@@ -146,9 +146,31 @@ impl Registry {
 }
 ```
 
-- daemon 启动时一次性加载 + freeze；
-- 不支持运行时增量注册（防 tool poisoning）；
-- 重新加载必须重启 daemon，并触发 `capability_registry_reloaded` 审计事件。
+- daemon 启动时加载内置 `capabilities/` + 已激活的 signed overlay，然后 freeze；
+- 未签名或未通过 schema / dry-run / 注入检查的 overlay 不进入 Registry；
+- overlay 通过 `binderctl cap activate` 原子切换 active version，并通过 `binderctl cap rollback` 回退；
+- daemon watcher 发现 overlay ledger 变更后重建并交换 Registry 快照，失败时继续使用上一快照；
+- 同 ID 冲突默认 fail-closed；除非后续企业策略明确声明更高版本且风险不放宽，否则不得覆盖内置 Capability；
+- 重新加载 daemon 时触发 registry 加载日志；overlay 激活与回滚分别写入 `CapabilityActivated` / `CapabilityRolledBack` 事件。
+
+### 2.1.1 Third-party Capability SDK
+
+第三方扩展必须从 SDK 脚手架生成完整六件套：
+
+```bash
+cargo binder new mycorp.printer.scan
+cargo test
+binderctl skill pack --source mycorp-printer-scan
+binderctl skill sign mycorp-printer-scan-1.0.0.tar.zst --key cosign
+binderctl skill verify mycorp-printer-scan-1.0.0.tar.zst
+```
+
+安全要求：
+
+- `binder-sdk::CapabilityProvider` 只暴露 `precheck / snapshot / execute / verify / rollback` 结构化接口；
+- skill pack 必须包含 `MANIFEST.json`、`capability.yaml`、`schema.json`、mock test 与 `binder-skill.json`；
+- `binderctl market add` 与 `binderctl cap activate` 都必须先验证签名；
+- `binderctl experience compile-skill` 只生成 `pending_review` 草稿，不自动发布、不自动激活。
 
 ### 2.2 命名空间冲突
 

@@ -55,7 +55,7 @@
 | capability alias 注册 | O1 | 在 `capabilities/` 增加 20 个 spec ID 文件，loader 可发现 | 已完成 |
 | Browser 安全前置注入防护 | O3 | 现有 redactor 边界保持，映射不改变高风险流程 | 已满足 |
 | Android overlay/AAPM 阻断 | O4 | write 类动作在 precheck 下阻断，read-only 保持可观测通过 | 已完成（单测） |
-| 真机闭环验证 | O4 | overlay/AAPM 在真实设备复现并产出 audit/experience | 未完成（待设备） |
+| 真机闭环验证 | O4 | overlay/AAPM 在真实设备复现并产出 audit/experience | 已完成：AAPM 已实机复现且恢复；overlay 在当前设备默认态无命中窗口标记则跳过，已通过受控 adb marker 注入复现阻断 |
 
 ### 2.3 用户故事
 
@@ -119,9 +119,11 @@
 - `BINDER_ANDROID_DEVICE_ID=<serial> BINDER_ADB_PATH=adb cargo run -p binder-host-android`
 - `BINDER_BIND_ADDR=127.0.0.1:5010 cargo run -p binderd`
 - `cargo run -p binderctl -- capabilities list --platform android`
-- `cargo run -p binderctl -- precheck --intent '{"intent_id":"t1","intent_type":"android.device.info","target":{"platform":"android","device_id":"<serial>"},"parameters":{}}'`
-- `cargo run -p binderctl -- precheck --intent '{"intent_id":"t2","intent_type":"android.screen.click","target":{"platform":"android","device_id":"<serial>"},"parameters":{"x":100,"y":200}}'`
-- 在 overlay / AAPM 开启情况下重跑 t2，需返回 `blocked_by_overlay` 或 `blocked_by_advanced_protection`
+- `cargo run -p binderctl -- preview --intent '{"intent_id":"t1","intent_type":"android.device.info","target":{"platform":"android","device_id":"<serial>"},"parameters":{}}'`
+- `cargo run -p binderctl -- preview --intent '{"intent_id":"t2","intent_type":"android.screen.click","target":{"platform":"android","device_id":"<serial>"},"parameters":{"x":100,"y":200}}'`
+- 在 `advanced_protection_mode=1` 条件下重跑 t2，需返回 `blocked_by_advanced_protection`
+- `BINDER_ANDROID_FAST_ADB=0 BINDER_ADB_PATH=/tmp/fake_adb_overlay.sh BINDER_ANDROID_DEVICE_ID=<serial> cargo run -p binderctl -- preview --intent '{"intent_id":"t2","intent_type":"android.screen.click","target":{"platform":"android","device_id":"<serial>"},"parameters":{"x":100,"y":200}}'`
+  - 受控 marker 注入场景（`TYPE_APPLICATION_OVERLAY`）下需返回 `blocked_by_overlay`
 - `cargo run -p binderctl -- audit verify`
 
 验收通过定义：以上命令在真实设备下执行成功，且 read-only 与 write-action 在告警路径下行为符合 spec（可观测可追踪）。

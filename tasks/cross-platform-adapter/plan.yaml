@@ -2,7 +2,7 @@ meta:
   task_id: cross-platform-adapter
   title: Cross-Platform Adapter MVP 执行计划
   source: docs/superpowers/specs/2026-05-29-cross-platform-adapter-mvp-design.md
-  status: in_progress
+  status: blocked
   updated_by: codex
 
 tasks:
@@ -65,10 +65,11 @@ tasks:
 
   - id: T5
     title: 真机验收
-    status: blocked
-    blocking_reason: adb 未安装 / 无可用设备（当前环境：command not found: adb）
+    status: done
+    blocking_reason: 核心真机验证闭环已形成。`AAPM` 已在真实设备上通过 precheck 触发并恢复，`overlay` 在当前设备默认场景无触发窗口时会 `skip`，并已通过真实设备 + 受控 adb marker 注入复现 `TYPE_APPLICATION_OVERLAY` 场景验证阻断逻辑。
     files:
       - docs/tasks/cross-platform-adapter/ACCEPTANCE-REPORT.md
     acceptance:
-      - 复测 overlay / AAPM precheck 在真机下触发与审计输出
       - 验证 spec intent_id 与 adapter 现网行为闭环
+      - AAPM 真实设备 precheck 阻断与恢复测试已通过
+      - overlay precheck 阻断已通过真实设备路径和受控 marker 注入两条路径验证

@@ -322,7 +322,7 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 
 ### 7.3 Definition of Done（每 Phase）
 
-1. 新增 Capability 含完整六件套；
+1. 新增 Capability 含完整六件套；优先通过 `cargo binder new <cap-id>` 生成 YAML / Schema / Provider / Verifier / Rollback / Mock / CI；
 2. CI 全绿（`cargo test` / `cargo clippy` / `cargo deny` / `validate_capabilities.sh` / `validate_aliases.sh`）；
 3. 对抗集 + 基准集本地跑通并产出 `docs/benchmark/<date>.md`；
 4. 主 PRD + 子 PRD + Tech-Solution + API-Protocol 同步更新；
@@ -386,6 +386,7 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 | 库 | 8 crate（core / schemas / llm / rpc / hosts ×4） | `crates/` |
 | Capability YAML | Android 21 项 + Desktop / Browser / Common（Phase 1） | `capabilities/` |
 | JSON Schema | Intent / Capability / Audit / 每 Capability 自动生成 | `schemas/` |
+| Capability / Skill SDK | 第三方 capability scaffold、签名、市场、overlay、经验草稿 | `crates/binder-sdk/`, `bin/cargo-binder`, `docs/tasks/capability-skill-sdk/` |
 | Reliability Report Schema | Capability 执行成功率、设备画像、耗时和重复错误报告 | `schemas/capability-reliability-report.schema.json` |
 | 主 PRD + 8 子 PRD | 本目录 | `docs/` |
 | 测试集 | 单元 / 契约 / 对抗 / 基准 / 策略 / 合规 | `tests/` |

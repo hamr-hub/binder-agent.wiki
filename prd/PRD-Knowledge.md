@@ -82,12 +82,17 @@
 
 支持与 skill 协同：`binder-android-app-profiler` 在知识沉淀模式下优先触发同一知识建库链。
 
+#### FR-06
+
+支持经验到 Skill 草稿的离线复用：`binderctl experience compile-skill --since 7d --top-success 5` 从 `experience.db` 或 JSONL fallback 聚合成功样本，输出 `skill-draft/v1` 待审核草稿、证据引用、风险标记与二次脱敏结果。
+
 ### 5.2 非功能需求
 
 - 安全：所有动作仅走 binder Capability，不允许直接 adb / shell / JS / raw 脚本；
 - 可追溯：每次 `run` 有结构化 plan、文件引用、可见状态；
 - 可脱敏：原始敏感内容不直接写入主文档；docs 侧聚焦索引与描述；
 - 可重复：同包名可重复构建，不覆盖已有历史，依赖 `run_id` 区分。
+- 可审查：经验复用只能生成 `pending_review` 草稿，不允许自动发布、自动安装或绕过 Capability/Policy。
 
 ## 6. 架构与数据流
 
