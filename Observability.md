@@ -1,8 +1,8 @@
 # Observability — 可观测性规范
 
-> Version: v1.1 · 2026-05-17 · 与 Tech-Solution v3.1 §7、PRD v3.1 §5.1 对齐
+> Version: v1.2 · 2026-06-03 · 与 Tech-Solution v3.1 §7、PRD v3.1 §5.1 对齐
 >
-> 参考：OpenTelemetry GenAI Semantic Conventions（草案 2025）
+> 参考：OpenTelemetry Semantic Conventions 1.41.1、OpenTelemetry Rust 0.32、EU AI Act Regulation 2024/1689 Article 26、OWASP GenAI Security Project 2025/2026 materials。
 
 ---
 
@@ -125,18 +125,57 @@ graph TD
 
 ---
 
-## 5. 默认导出端点
+## 5. Runtime OTLP 导出
+
+`binderd` 默认只写本地 `tracing` 日志；设置 OTLP endpoint 后才会外发 trace，符合“本地默认、上云显式”的隐私边界。
+
+```bash
+BINDER_OTLP_ENDPOINT=http://127.0.0.1:4317 \
+BINDER_OTLP_TIMEOUT_MS=5000 \
+BINDER_DEPLOYMENT_ENV=lab \
+cargo run -p binderd
+```
+
+配置优先级：
+
+1. `BINDER_OTLP_ENDPOINT`
+2. `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`
+3. `OTEL_EXPORTER_OTLP_ENDPOINT`
+
+`BINDER_OTLP_TIMEOUT_MS` 同样兼容 `OTEL_EXPORTER_OTLP_TRACES_TIMEOUT` 和 `OTEL_EXPORTER_OTLP_TIMEOUT`。未设置 endpoint 时，不创建 exporter，不连接默认 collector。
+
+当前实现范围：
+
+- 已实现：OTLP/gRPC trace export，resource 包含 `service.name=binderd`、`service.version`、`deployment.environment.name`。
+- 已实现：shutdown 时 flush tracer provider，降低尾部 span 丢失风险。
+- 未实现：在线 Prometheus `/metrics` server、OTLP metrics/logs exporter；Evidence Pack 仍可生成离线 metrics/traces 快照。
+
+---
+
+## 6. 默认导出端点
 
 | 协议 | 默认端点 | 切换 |
 | :--- | :--- | :--- |
-| OTLP | `127.0.0.1:4317`（gRPC） | `BINDER_OTLP_ENDPOINT` |
-| Prometheus | `127.0.0.1:9091/metrics` | `BINDER_METRICS_ADDR` |
+| OTLP traces | 默认关闭 | `BINDER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `OTEL_EXPORTER_OTLP_ENDPOINT` |
+| Prometheus | 未实现在线端点 | 后续 `BINDER_METRICS_ADDR` |
 | 日志文件 | `~/.binder/logs/binderd.log` | `BINDER_LOG_DIR` |
 | 审计 DB | `~/.binder/audit.db` | `BINDER_AUDIT_PATH` |
 
 ---
 
-## 6. 仪表盘建议
+## 7. 验收标准
+
+| AC 编号 | 验收项 | 通过标准 | 验证方式 |
+| :--- | :--- | :--- | :--- |
+| OBS-1 | 默认无外发 telemetry | 未设置 OTLP endpoint 时，`binderd` 不创建 OTLP exporter | `cargo test -p binderd otlp_trace_config_is_disabled_without_endpoint` |
+| OBS-2 | Binder env 优先 | `BINDER_OTLP_ENDPOINT` 覆盖官方 OTEL endpoint | `cargo test -p binderd otlp_trace_config_prefers_binder_endpoint_and_defaults_timeout` |
+| OBS-3 | 官方 OTEL env 兼容 | 可用 `OTEL_EXPORTER_OTLP_*` 启用 trace exporter | `cargo test -p binderd otlp_trace_config_accepts_official_otel_env_fallbacks` |
+| OBS-4 | 生产退出 flush | graceful shutdown 调用 tracer provider `shutdown()` | 代码评审 + `cargo check --workspace --all-targets --locked` |
+| OBS-5 | 证据包可离线验真 | Evidence Pack 包含 OTLP trace protobuf 和 metrics snapshot，manifest hash 校验失败会拒绝 | `cargo test -p binderctl --test evidence_pack --locked` |
+
+---
+
+## 8. 仪表盘建议
 
 提供 `packaging/grafana/binder-overview.json` 默认仪表盘：
 - 任务量 / 成功率 / 拒绝量 (per minute)

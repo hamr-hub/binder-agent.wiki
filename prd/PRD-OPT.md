@@ -34,7 +34,7 @@
 1. `run_mission` 已在每步决策前通过统一 ObservationProvider 构建脱敏 `ObservationPack`，并记录 observe/orient/decide/act/assess/adapt OODA 阶段；失败降级和持久化 telemetry 贯通仍需补齐。
 2. `session_observe` 已开始收敛到统一 ObservationProvider 和 `android.observation.snapshot` 快路径，但 TTL、预算、helper cache 策略和 telemetry 贯通仍需完善。
 3. TacticalAgent 已有 `TacticalDecisionRouter` 初版，能在规则快路径、本地模型、云端 fallback 和人审门控之间路由，并已加入 fallback budget 与本地模型熔断；能耗策略与运行时 fallback rate 仍需补齐。
-4. CloudEdgeSession snapshot、memory event 和 StepTelemetry 已具备 SQLite 持久化初版；传统 Mission status 和 ExperienceStore 仍偏内存实现，断点恢复与 retention 执行仍需补齐。
+4. CloudEdgeSession snapshot、memory event、StepTelemetry、MissionStore 和 ExperienceStore 已具备 SQLite 持久化初版；Mission restart recovery、operator archive、persisted cancel 和 paged list 已进入生产硬化，retention 执行和 Web Console 接入仍需补齐。
 5. Session `StepTelemetry` 已开始携带 route/fallback、total/adapter latency 和 observation cache status；`binderctl session report` 已可输出 P50/P95、fallback、degraded mode 和 risk flags 摘要，Audit、Evidence Pack 和 Web Console 仍未完整接入。
 6. EdgeModelProfile 已补充 cache TTL、fallback budget、热状态、电量阈值和 A/B bucket 等策略字段，但这些字段还需进一步接入运行时调度与 Web 可观测性。
 
@@ -245,7 +245,7 @@ MVP 禁止：
 | FR-5 | 新增 TacticalDecisionRouter | P0 | rule/local/cloud/human 路由可测试 |
 | FR-6 | 扩展 StepTelemetry | P0 | 分段耗时、route、fallback、cache status 均可序列化 |
 | FR-7 | 扩展 ExperienceRecord | P0 | 记录 privacy、retention、artifact_hash、training eligibility |
-| FR-8 | Mission/session/experience 持久化 | P1 | daemon 重启后可查询历史状态 |
+| FR-8 | Mission/session/experience 持久化 | P1 | daemon 重启后可查询历史状态；cancel/archive 为持久化终态；`list_missions` 默认分页且可通过 offset 继续遍历 |
 | FR-9 | EdgeModelProfile 增加性能和能耗策略 | P1 | schema 与示例配置同步 |
 | FR-10 | CLI 性能报告 | P1 | 可输出 P50/P95、fallback、degraded mode |
 | FR-11 | Web Console 性能面板 | P2 | 可视化 latency breakdown 和风险标记 |

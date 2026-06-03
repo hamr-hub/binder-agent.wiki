@@ -192,6 +192,19 @@ graceful shutdown path:
 The drain is non-destructive: mission rows and steps are preserved
 in the SQLite DB.
 
+### 3.4 Operator cancel and paged list
+
+`binderctl mission cancel <id>` persists `status=cancelled` in the
+mission store and fails any in-flight steps with a cancellation
+reason. This is stronger than the old in-memory status update:
+after binderd restart, recovery sees a terminal row and will not
+misclassify the mission as `interrupted`.
+
+The `list_missions` RPC is bounded for long-running production DBs:
+default `limit=200`, hard cap `1000`, with `offset` pagination and
+`has_more` in the response. The CLI uses the default page for the
+operator-facing list view.
+
 ---
 
 ## 4. Stale jsonrpsee connection recovery (R2 + R5)
@@ -299,6 +312,7 @@ submission.
 | Recent audit | `binderctl audit list --limit 50` |
 | Mission list (active) | `binderctl mission list` |
 | Mission list (include archived) | `binderctl mission list --include-archived` |
+| Mission cancel | `binderctl mission cancel <id>` |
 | Mission archive | `binderctl mission archive <id>` |
 | Adapter status | `binderctl adapter status` |
 | EU AI Act banner on | `binderctl chat "..."` (default) |
@@ -308,8 +322,12 @@ submission.
 
 ## 7. KPIs and SLIs (suggested)
 
-These are **not** emitted by binderd today. They are the metrics
-you'd want to surface in a Prometheus / Datadog dashboard:
+`binderd` can now export runtime traces through OTLP/gRPC when an
+operator sets `BINDER_OTLP_ENDPOINT` (or the official
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `OTEL_EXPORTER_OTLP_ENDPOINT`).
+The metrics below are still suggested SLI sources; native online
+metrics export is not implemented yet, so keep the shell probes and
+Evidence Pack snapshots in production runbooks.
 
 | SLI | Source | Target |
 | :--- | :--- | :--- |
@@ -320,9 +338,31 @@ you'd want to surface in a Prometheus / Datadog dashboard:
 | `mission_interrupted_count` | `binderctl mission list` | = 0 (or operator-acknowledged) |
 | `daemon_uptime` | `health --verbose` `uptime_secs` | any |
 
-A future OTel exporter wiring (currently `tracing-subscriber`
-only writes to stderr) would replace these shell calls with a
-native OTLP push to a collector.
+### 7.1 OTLP trace export
+
+Default: off. Enable only when the collector endpoint and data
+boundary are approved.
+
+```bash
+BINDER_OTLP_ENDPOINT=http://127.0.0.1:4317 \
+BINDER_OTLP_TIMEOUT_MS=5000 \
+BINDER_DEPLOYMENT_ENV=prod \
+cargo run -p binderd
+```
+
+Operator checks:
+
+1. Startup logs contain `OTLP trace exporter initialized`.
+2. Collector receives spans with `service.name=binderd`.
+3. Evidence Pack export still works without a collector:
+   `binderctl evidence pack --include audit,traces,metrics --output .runtime/evidence.tar.zst`.
+
+Privacy boundary:
+
+- Do not set `BINDER_OTLP_ENDPOINT` to a cloud collector unless the
+  deployment has an approved DPA / mTLS or private-network route.
+- DEBUG spans may include richer local context; keep `RUST_LOG` at
+  `binderd=info,binder_core=info` for production.
 
 ---
 
@@ -340,6 +380,11 @@ native OTLP push to a collector.
 | `BINDER_ADAPTER_PROBE_ENABLED` | `true` | Probe master switch |
 | `BINDER_AUDIT_CHECKPOINT_EVERY` | `1000` | Ed25519 checkpoint frequency |
 | `BINDER_AUDIT_SIGNING_KEY` | (unset) | 64-hex-char Ed25519 secret |
+| `BINDER_OTLP_ENDPOINT` | (unset) | Enables OTLP/gRPC trace export when set |
+| `BINDER_OTLP_TIMEOUT_MS` | `5000` | Per-export timeout for OTLP trace batches |
+| `BINDER_DEPLOYMENT_ENV` / `BINDER_ENV` | `local` | OTel resource `deployment.environment.name` |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | (unset) | Official OTel fallback endpoint |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | (unset) | Official generic OTel fallback endpoint |
 | `BINDER_LLM_BASE_URL` | `https://api.openai.com/v1` | LLM provider base |
 | `BINDER_LLM_MODEL` | `gpt-4o` | LLM model id |
 | `OPENAI_API_KEY` | (unset) | LLM provider key |

@@ -1,11 +1,28 @@
 # 子 PRD · 可观测性与审计
 
-> Version: v1.0 · 2026-05-14 · Status: **Draft**
+> Version: v1.1 · 2026-06-03 · Status: **Production Hardening**
 >
 > 父文档：[../PRD.md](../PRD.md)
 > 关联：[PRD-Security.md](./PRD-Security.md) · [PRD-Compliance.md](./PRD-Compliance.md) · [PRD-Capability-Policy.md](./PRD-Capability-Policy.md)
 >
 > 本文规定 metric / log / trace / audit 四类信号的产生、字段、保留策略，以及 EU AI Act Article 26 / NIST AI RMF MEASURE 子功能的 evidence 落地。
+
+---
+
+## 0.1 2026-06-03 最新资料校准
+
+本轮校准使用以下权威资料：
+
+- OpenTelemetry Semantic Conventions 1.41.1：明确 semantic attributes 覆盖 traces、metrics、logs、resources、profiles，并包含 GenAI/RPC 等领域约定。
+- OpenTelemetry Rust 官方文档：Rust traces/metrics/logs 仍标记为 Beta；`opentelemetry-otlp` 0.32 支持 OTLP/gRPC 与 HTTP exporter，并遵循 `OTEL_EXPORTER_OTLP_*` 环境变量。
+- EU AI Act Regulation 2024/1689 Article 26：deployer 需要监控 high-risk AI system 的运行，并保留其控制范围内自动生成的日志至少 6 个月。
+- OWASP GenAI Security Project：LLM/agentic AI 应持续验证 prompt injection、excessive agency、supply-chain、sensitive information disclosure 等风险。
+
+PRD 结论：
+
+1. Runtime telemetry 必须默认本地、显式 opt-in 外发；否则可能违反最小化采集和部署方控制边界。
+2. `binderd` 先落地 OTLP trace exporter；metrics/logs online exporter 作为后续生产增强，不阻塞 Evidence Pack 的离线验真。
+3. 所有生产验收不得只看 collector 是否收到数据，还必须保留本地 Audit Hash Chain 和 Evidence Pack 作为监管/内审证据。
 
 ---
 
@@ -70,6 +87,31 @@ intent.received                         (root)
 - `risk.declared`
 - `risk.effective`
 - `outcome`（success / verify_failed / rolled_back / denied / error）
+
+#### 1.2.1 Runtime OTLP Trace Export
+
+`binderd` 支持默认关闭的 OTLP/gRPC trace export：
+
+| 配置 | 行为 |
+| :--- | :--- |
+| 未设置 OTLP endpoint | 不创建 exporter，不连接 collector |
+| `BINDER_OTLP_ENDPOINT` | Binder 自有 opt-in，优先级最高 |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `OTEL_EXPORTER_OTLP_ENDPOINT` | 兼容 OpenTelemetry 官方环境变量 |
+| `BINDER_OTLP_TIMEOUT_MS` | 每批 export timeout，默认 5000 ms |
+| `BINDER_DEPLOYMENT_ENV` / `BINDER_ENV` | 写入 resource `deployment.environment.name` |
+
+Resource attributes：
+
+- `service.name=binderd`
+- `service.version=<Cargo package version>`
+- `deployment.environment.name=<env>`
+
+验收：
+
+```bash
+cargo test -p binderd otlp_trace_config --locked
+cargo check -p binderd --all-targets --locked
+```
 
 ### 1.3 Metrics（Prometheus exposition / OTLP）
 
@@ -314,10 +356,11 @@ evidence-2026-04.tar.zst
 
 ## 5. Tracing Privacy & Sampling
 
-- 默认 sampling rate：10%（生产）/ 100%（dev）；
-- 强制采样：`outcome ∈ {error, denied, rolled_back, verify_failed}`；
+- 当前 runtime exporter 不在进程内做概率采样；它导出 `tracing-subscriber` 过滤后进入的 span。生产采样应先在本地 OpenTelemetry Collector 做 tail sampling。
+- 强制保留：`outcome ∈ {error, denied, rolled_back, verify_failed}` 的 trace 不应在 collector 侧采样丢弃；
 - DEBUG 级 span 含 raw observation；只在本地 OTel collector，不上云；
-- OTel exporter 走 OTLP/gRPC + mTLS；Provider 端可关闭。
+- OTel exporter 走 OTLP/gRPC；跨主机或云端 collector 必须由部署层提供 TLS/mTLS 或私有网络边界；
+- Provider 端可关闭；未配置 endpoint 时 `binderd` 不外发 telemetry。
 
 ---
 
