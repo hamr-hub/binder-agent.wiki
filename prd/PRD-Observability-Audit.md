@@ -1,6 +1,6 @@
 # 子 PRD · 可观测性与审计
 
-> Version: v1.1 · 2026-06-03 · Status: **Production Hardening**
+> Version: v1.2 · 2026-06-03 · Status: **Production Hardening**
 >
 > 父文档：[../PRD.md](../PRD.md)
 > 关联：[PRD-Security.md](./PRD-Security.md) · [PRD-Compliance.md](./PRD-Compliance.md) · [PRD-Capability-Policy.md](./PRD-Capability-Policy.md)
@@ -15,13 +15,14 @@
 
 - OpenTelemetry Semantic Conventions 1.41.1：明确 semantic attributes 覆盖 traces、metrics、logs、resources、profiles，并包含 GenAI/RPC 等领域约定。
 - OpenTelemetry Rust 官方文档：Rust traces/metrics/logs 仍标记为 Beta；`opentelemetry-otlp` 0.32 支持 OTLP/gRPC 与 HTTP exporter，并遵循 `OTEL_EXPORTER_OTLP_*` 环境变量。
+- Prometheus 官方 exposition / naming guidance：文本端点使用 `text/plain; version=0.0.4`、`HELP`/`TYPE` 行和 UTF-8 line format；metric 命名应有应用前缀、基础单位/类型后缀，并避免高基数 label。
 - EU AI Act Regulation 2024/1689 Article 26：deployer 需要监控 high-risk AI system 的运行，并保留其控制范围内自动生成的日志至少 6 个月。
 - OWASP GenAI Security Project：LLM/agentic AI 应持续验证 prompt injection、excessive agency、supply-chain、sensitive information disclosure 等风险。
 
 PRD 结论：
 
 1. Runtime telemetry 必须默认本地、显式 opt-in 外发；否则可能违反最小化采集和部署方控制边界。
-2. `binderd` 先落地 OTLP trace exporter；metrics/logs online exporter 作为后续生产增强，不阻塞 Evidence Pack 的离线验真。
+2. `binderd` 先落地 OTLP trace exporter 和默认关闭的 Prometheus `/metrics` 健康指标端点；OTLP metrics/logs exporter 与 intent 级 histogram 作为后续生产增强，不阻塞 Evidence Pack 的离线验真。
 3. 所有生产验收不得只看 collector 是否收到数据，还必须保留本地 Audit Hash Chain 和 Evidence Pack 作为监管/内审证据。
 
 ---
@@ -114,6 +115,37 @@ cargo check -p binderd --all-targets --locked
 ```
 
 ### 1.3 Metrics（Prometheus exposition / OTLP）
+
+`binderd` 的在线 Prometheus endpoint 是本地 opt-in：
+
+| 配置 | 行为 |
+| :--- | :--- |
+| 未设置 `BINDER_METRICS_ADDR` | 不监听 `/metrics`，不暴露额外端口 |
+| `BINDER_METRICS_ADDR=127.0.0.1:9091` | 启动独立 HTTP listener，`GET /metrics` 返回 Prometheus text exposition |
+| 非 loopback / 云端 scrape | 必须由部署层提供网络边界、TLS/mTLS 或私有网络 |
+
+当前 production baseline 指标仅包含低基数运行健康：
+
+| Metric | 类型 | 标签 | 用途 |
+| :--- | :--- | :--- | :--- |
+| `binder_info` | gauge | version | 构建版本 |
+| `binder_uptime_seconds` | gauge | — | 进程存活 |
+| `binder_capability_registry_ok` | gauge | — | Registry 是否可读 |
+| `binder_capability_count` | gauge | — | 能力数量 |
+| `binder_audit_query_ok` | gauge | — | Audit store 是否可查 |
+| `binder_audit_latest_sequence` | gauge | — | 最新审计序号 |
+| `binder_mission_store_query_ok` | gauge | — | Mission store 是否可查 |
+| `binder_mission_status_total` | gauge | status | Mission 状态分布 |
+| `binder_adapter_probe_last_ok` | gauge | adapter | 最近探活是否成功 |
+| `binder_adapter_probe_last_check_age_seconds` | gauge | adapter | 最近探活距今秒数 |
+| `binder_adapter_probe_success_total` | counter | adapter | 探活成功次数 |
+| `binder_adapter_probe_failure_total` | counter | adapter | 探活失败次数 |
+| `binder_adapter_probe_rebuild_total` | counter | adapter | 探活触发重建次数 |
+
+不得把 user_id、device serial/UDID、Intent ID、Mission ID、文件路径、
+screenshot/UI dump 引用等动态或敏感值放入 label。
+
+完整仪表盘目标：
 
 | Metric | 类型 | 标签 | 用途 |
 | :--- | :--- | :--- | :--- |
@@ -340,9 +372,9 @@ evidence-2026-04.tar.zst
 
 | 端点 | 说明 |
 | :--- | :--- |
-| `GET /health` | liveness：daemon 进程在跑 |
-| `GET /ready` | readiness：Adapter 心跳 + SQLite 可写 + Capability Registry 就绪 |
-| `GET /metrics` | Prometheus exposition |
+| JSON-RPC `health` / `diagnose` | liveness/readiness：Adapter 心跳 + SQLite 可读写 + Capability Registry 就绪 |
+| Metrics listener `GET /healthz` | 显式设置 `BINDER_METRICS_ADDR` 后的轻量 liveness |
+| Metrics listener `GET /metrics` | 显式设置 `BINDER_METRICS_ADDR` 后的 Prometheus exposition |
 | `GET /version` | daemon + capability registry 版本 + git commit |
 
 `ready` 失败原因列表（必须明示）：
@@ -449,8 +481,9 @@ $ binderctl audit verify --since 2026-04-01
 
 1. RFC 8785, *JSON Canonicalization Scheme (JCS)*.
 2. OpenTelemetry Specification（traces / metrics / logs）.
-3. NIST AI RMF 1.0 + GenAI Profile NIST AI 600-1.
-4. EU AI Act Article 26（deployer 义务）.
-5. Microsoft Agent Governance Toolkit · NIST AI RMF Alignment.
-6. Anthropic Computer Use System Card §3.x （审计 / 行为可观察性）.
-7. SigStore / Cosign 签名规范.
+3. Prometheus Exposition Formats / Metric and Label Naming.
+4. NIST AI RMF 1.0 + GenAI Profile NIST AI 600-1.
+5. EU AI Act Article 26（deployer 义务）.
+6. Microsoft Agent Governance Toolkit · NIST AI RMF Alignment.
+7. Anthropic Computer Use System Card §3.x （审计 / 行为可观察性）.
+8. SigStore / Cosign 签名规范.

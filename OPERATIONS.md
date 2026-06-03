@@ -325,18 +325,18 @@ submission.
 `binderd` can now export runtime traces through OTLP/gRPC when an
 operator sets `BINDER_OTLP_ENDPOINT` (or the official
 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `OTEL_EXPORTER_OTLP_ENDPOINT`).
-The metrics below are still suggested SLI sources; native online
-metrics export is not implemented yet, so keep the shell probes and
-Evidence Pack snapshots in production runbooks.
+It can also expose a default-off local Prometheus text endpoint when
+`BINDER_METRICS_ADDR` is set. Keep Evidence Pack snapshots in production
+runbooks because they remain the audit-grade evidence source.
 
 | SLI | Source | Target |
 | :--- | :--- | :--- |
 | `audit_chain_verified_ok` | `binderctl audit verify` | = 1 |
 | `audit_retention_days` | `binderctl audit retention-check` | ≥ 180 |
-| `adapter_probe_last_ok` | `binderctl health --verbose` | = 1 for every adapter |
-| `adapter_probe_rebuild_rate` | `health --verbose` | < 1 / hour |
-| `mission_interrupted_count` | `binderctl mission list` | = 0 (or operator-acknowledged) |
-| `daemon_uptime` | `health --verbose` `uptime_secs` | any |
+| `adapter_probe_last_ok` | `/metrics` `binder_adapter_probe_last_ok` or `binderctl health --verbose` | = 1 for every adapter |
+| `adapter_probe_rebuild_rate` | `/metrics` `rate(binder_adapter_probe_rebuild_total[1h])` | < 1 / hour |
+| `mission_interrupted_count` | `/metrics` `binder_mission_status_total{status="interrupted"}` or `binderctl mission list` | = 0 (or operator-acknowledged) |
+| `daemon_uptime` | `/metrics` `binder_uptime_seconds` or `health --verbose` `uptime_secs` | any |
 
 ### 7.1 OTLP trace export
 
@@ -364,6 +364,25 @@ Privacy boundary:
 - DEBUG spans may include richer local context; keep `RUST_LOG` at
   `binderd=info,binder_core=info` for production.
 
+### 7.2 Prometheus metrics endpoint
+
+Default: off. Enable on a loopback or private monitoring interface only.
+
+```bash
+BINDER_METRICS_ADDR=127.0.0.1:9091 \
+cargo run -p binderd
+```
+
+Operator checks:
+
+1. Startup logs contain `Prometheus metrics endpoint listening`.
+2. `curl -fsS http://127.0.0.1:9091/metrics` includes `binder_info`,
+   `binder_capability_count`, `binder_audit_latest_sequence`, and
+   `binder_mission_status_total`.
+3. Metric labels remain low-cardinality: `adapter`, `status`, and
+   `version` only. Do not add user, device serial, path, screenshot,
+   Intent ID, or Mission ID labels.
+
 ---
 
 ## 8. Environment variables reference
@@ -383,6 +402,7 @@ Privacy boundary:
 | `BINDER_OTLP_ENDPOINT` | (unset) | Enables OTLP/gRPC trace export when set |
 | `BINDER_OTLP_TIMEOUT_MS` | `5000` | Per-export timeout for OTLP trace batches |
 | `BINDER_DEPLOYMENT_ENV` / `BINDER_ENV` | `local` | OTel resource `deployment.environment.name` |
+| `BINDER_METRICS_ADDR` | (unset) | Enables local Prometheus `/metrics` listener when set, e.g. `127.0.0.1:9091` |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | (unset) | Official OTel fallback endpoint |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | (unset) | Official generic OTel fallback endpoint |
 | `BINDER_LLM_BASE_URL` | `https://api.openai.com/v1` | LLM provider base |

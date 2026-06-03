@@ -1,6 +1,6 @@
 # Observability — 可观测性规范
 
-> Version: v1.2 · 2026-06-03 · 与 Tech-Solution v3.1 §7、PRD v3.1 §5.1 对齐
+> Version: v1.3 · 2026-06-03 · 与 Tech-Solution v3.1 §7、PRD v3.1 §5.1 对齐
 >
 > 参考：OpenTelemetry Semantic Conventions 1.41.1、OpenTelemetry Rust 0.32、EU AI Act Regulation 2024/1689 Article 26、OWASP GenAI Security Project 2025/2026 materials。
 
@@ -46,7 +46,38 @@ graph TD
 
 ## 2. Prometheus 指标
 
+`binderd` 支持默认关闭的本地 Prometheus text exposition 端点。设置
+`BINDER_METRICS_ADDR` 后启动独立 HTTP listener：
+
+```bash
+BINDER_METRICS_ADDR=127.0.0.1:9091 cargo run -p binderd
+curl -fsS http://127.0.0.1:9091/metrics
+```
+
+端点遵循 Prometheus `text/plain; version=0.0.4` 格式，所有 label
+必须低基数且不得包含 user_id、device serial、路径、截图引用、Intent ID
+等动态敏感值。当前在线端点暴露运行健康最小集：
+
+| 指标 | 类型 | Labels | 用途 |
+| :--- | :--- | :--- | :--- |
+| `binder_info` | gauge | `version` | 构建版本 |
+| `binder_uptime_seconds` | gauge | — | 进程存活时间 |
+| `binder_capability_registry_ok` | gauge | — | Capability Registry 是否可读 |
+| `binder_capability_count` | gauge | — | 已加载能力数 |
+| `binder_audit_query_ok` | gauge | — | Audit store 是否可查 |
+| `binder_audit_latest_sequence` | gauge | — | 最新审计序号 |
+| `binder_mission_store_query_ok` | gauge | — | Mission store 是否可查 |
+| `binder_mission_status_total` | gauge | `status` | Mission 状态分布 |
+| `binder_adapter_probe_last_ok` | gauge | `adapter` | 最近一次 Adapter 探活结果 |
+| `binder_adapter_probe_last_check_age_seconds` | gauge | `adapter` | 最近探活距今秒数 |
+| `binder_adapter_probe_success_total` | counter | `adapter` | 探活成功次数 |
+| `binder_adapter_probe_failure_total` | counter | `adapter` | 探活失败次数 |
+| `binder_adapter_probe_rebuild_total` | counter | `adapter` | 探活触发重建次数 |
+
 ### 2.1 必备指标
+
+以下是完整生产仪表盘目标；尚未进入在线端点的 intent/latency 细项仍通过
+Audit、Reliability JSONL 和 Evidence Pack 离线聚合补足。
 
 | 指标 | 类型 | Labels | 用途 |
 | :--- | :--- | :--- | :--- |
@@ -148,7 +179,8 @@ cargo run -p binderd
 
 - 已实现：OTLP/gRPC trace export，resource 包含 `service.name=binderd`、`service.version`、`deployment.environment.name`。
 - 已实现：shutdown 时 flush tracer provider，降低尾部 span 丢失风险。
-- 未实现：在线 Prometheus `/metrics` server、OTLP metrics/logs exporter；Evidence Pack 仍可生成离线 metrics/traces 快照。
+- 已实现：默认关闭的 Prometheus `/metrics` server，设置 `BINDER_METRICS_ADDR` 后只暴露低基数运行健康指标。
+- 未实现：OTLP metrics/logs exporter、intent 级在线 counter/histogram；Evidence Pack 仍可生成离线 metrics/traces 快照。
 
 ---
 
@@ -157,7 +189,7 @@ cargo run -p binderd
 | 协议 | 默认端点 | 切换 |
 | :--- | :--- | :--- |
 | OTLP traces | 默认关闭 | `BINDER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `OTEL_EXPORTER_OTLP_ENDPOINT` |
-| Prometheus | 未实现在线端点 | 后续 `BINDER_METRICS_ADDR` |
+| Prometheus | 默认关闭 | `BINDER_METRICS_ADDR=127.0.0.1:9091` |
 | 日志文件 | `~/.binder/logs/binderd.log` | `BINDER_LOG_DIR` |
 | 审计 DB | `~/.binder/audit.db` | `BINDER_AUDIT_PATH` |
 
@@ -172,6 +204,7 @@ cargo run -p binderd
 | OBS-3 | 官方 OTEL env 兼容 | 可用 `OTEL_EXPORTER_OTLP_*` 启用 trace exporter | `cargo test -p binderd otlp_trace_config_accepts_official_otel_env_fallbacks` |
 | OBS-4 | 生产退出 flush | graceful shutdown 调用 tracer provider `shutdown()` | 代码评审 + `cargo check --workspace --all-targets --locked` |
 | OBS-5 | 证据包可离线验真 | Evidence Pack 包含 OTLP trace protobuf 和 metrics snapshot，manifest hash 校验失败会拒绝 | `cargo test -p binderctl --test evidence_pack --locked` |
+| OBS-6 | Prometheus 默认本地 opt-in | 未设置 `BINDER_METRICS_ADDR` 不监听；设置后 `/metrics` 输出 `HELP`/`TYPE` 和低基数样本 | `cargo test -p binderd --locked prometheus` + `curl http://127.0.0.1:9091/metrics` |
 
 ---
 
