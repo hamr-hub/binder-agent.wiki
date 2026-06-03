@@ -180,6 +180,7 @@ cargo run -p binderd
 - 已实现：OTLP/gRPC trace export，resource 包含 `service.name=binderd`、`service.version`、`deployment.environment.name`。
 - 已实现：shutdown 时 flush tracer provider，降低尾部 span 丢失风险。
 - 已实现：默认关闭的 Prometheus `/metrics` server，设置 `BINDER_METRICS_ADDR` 后只暴露低基数运行健康指标。
+- 已实现：`audit verify` / `diagnose` 分页全量验真 audit hash chain，并在 `diagnose.audit_summary` 输出 chain head 与 checkpoint 摘要。
 - 未实现：OTLP metrics/logs exporter、intent 级在线 counter/histogram；Evidence Pack 仍可生成离线 metrics/traces 快照。
 
 ---
@@ -205,6 +206,7 @@ cargo run -p binderd
 | OBS-4 | 生产退出 flush | graceful shutdown 调用 tracer provider `shutdown()` | 代码评审 + `cargo check --workspace --all-targets --locked` |
 | OBS-5 | 证据包可离线验真 | Evidence Pack 包含 OTLP trace protobuf 和 metrics snapshot，manifest hash 校验失败会拒绝 | `cargo test -p binderctl --test evidence_pack --locked` |
 | OBS-6 | Prometheus 默认本地 opt-in | 未设置 `BINDER_METRICS_ADDR` 不监听；设置后 `/metrics` 输出 `HELP`/`TYPE` 和低基数样本 | `cargo test -p binderd --locked prometheus` + `curl http://127.0.0.1:9091/metrics` |
+| OBS-7 | Audit 全链验真 | `binderctl audit verify` / `diagnose` 分页遍历完整 hash chain，不只验证最近尾部；`diagnose.audit_summary` 包含 latest/checkpoint 字段 | `cargo test -p binderd audit_db_summary_reports_chain_head_and_checkpoint_metadata --locked` + `cargo test -p binder-core --locked list_since_pages_through_audit_log` |
 
 ---
 

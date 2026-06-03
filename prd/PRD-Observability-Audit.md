@@ -1,6 +1,6 @@
 # 子 PRD · 可观测性与审计
 
-> Version: v1.2 · 2026-06-03 · Status: **Production Hardening**
+> Version: v1.3 · 2026-06-03 · Status: **Production Hardening**
 >
 > 父文档：[../PRD.md](../PRD.md)
 > 关联：[PRD-Security.md](./PRD-Security.md) · [PRD-Compliance.md](./PRD-Compliance.md) · [PRD-Capability-Policy.md](./PRD-Capability-Policy.md)
@@ -16,14 +16,14 @@
 - OpenTelemetry Semantic Conventions 1.41.1：明确 semantic attributes 覆盖 traces、metrics、logs、resources、profiles，并包含 GenAI/RPC 等领域约定。
 - OpenTelemetry Rust 官方文档：Rust traces/metrics/logs 仍标记为 Beta；`opentelemetry-otlp` 0.32 支持 OTLP/gRPC 与 HTTP exporter，并遵循 `OTEL_EXPORTER_OTLP_*` 环境变量。
 - Prometheus 官方 exposition / naming guidance：文本端点使用 `text/plain; version=0.0.4`、`HELP`/`TYPE` 行和 UTF-8 line format；metric 命名应有应用前缀、基础单位/类型后缀，并避免高基数 label。
-- EU AI Act Regulation 2024/1689 Article 26：deployer 需要监控 high-risk AI system 的运行，并保留其控制范围内自动生成的日志至少 6 个月。
+- EU AI Act Regulation 2024/1689 Article 12 / Article 26：high-risk AI system 必须技术上支持生命周期事件自动记录；deployer 需要监控运行，并保留其控制范围内自动生成的日志至少 6 个月。
 - OWASP GenAI Security Project：LLM/agentic AI 应持续验证 prompt injection、excessive agency、supply-chain、sensitive information disclosure 等风险。
 
 PRD 结论：
 
 1. Runtime telemetry 必须默认本地、显式 opt-in 外发；否则可能违反最小化采集和部署方控制边界。
-2. `binderd` 先落地 OTLP trace exporter 和默认关闭的 Prometheus `/metrics` 健康指标端点；OTLP metrics/logs exporter 与 intent 级 histogram 作为后续生产增强，不阻塞 Evidence Pack 的离线验真。
-3. 所有生产验收不得只看 collector 是否收到数据，还必须保留本地 Audit Hash Chain 和 Evidence Pack 作为监管/内审证据。
+2. `binderd` 先落地 OTLP trace exporter、默认关闭的 Prometheus `/metrics` 健康指标端点，以及本地 audit hash-chain 的分页全量验真；OTLP metrics/logs exporter 与 intent 级 histogram 作为后续生产增强，不阻塞 Evidence Pack 的离线验真。
+3. 所有生产验收不得只看 collector 是否收到数据，还必须保留本地 Audit Hash Chain、checkpoint 摘要和 Evidence Pack 作为监管/内审证据。
 
 ---
 
@@ -59,6 +59,20 @@ PRD 结论：
 - 签名：每日 RotateAndSign 用 daemon Ed25519 私钥；
 - 备份：可选异地 S3 / OSS / 本地外置盘；
 - 命令：`binderctl audit verify` / `audit export` / `audit purge --user`。
+
+运行期验真要求：
+
+- `binderd` 启动时必须从 `BINDER_AUDIT_SIGNING_KEY` /
+  `BINDER_AUDIT_CHECKPOINT_EVERY` 初始化 checkpoint signer；
+  未设置 key 时仅允许开发模式 unsigned checkpoint，生产必须配置 signing key；
+- `binderctl audit verify` 和 `binderctl diagnose` 必须分页遍历全量
+  audit hash chain，不能只验证最近 N 条；
+- `diagnose.audit_summary` 必须包含 `latest_id`、`latest_hash`、
+  `latest_timestamp`、`checkpoint_count`、`latest_checkpoint`、
+  `rehash_state` 和 `chain_verify_scope`，用于 incident triage 和
+  Evidence Pack 对账；
+- `audit_summary.chain_ok=true` 只有在 `chain_verify_scope=full` 时才能作为
+  完整链验真结论；O(1) 健康摘要只能说明 chain head hash 存在。
 
 ### 1.2 Tracing（OpenTelemetry）
 
