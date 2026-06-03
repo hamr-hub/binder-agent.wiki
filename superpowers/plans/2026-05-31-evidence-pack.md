@@ -38,7 +38,7 @@
 - Create: `bin/binderctl/src/evidence/mod.rs`
 - Create: `bin/binderctl/src/evidence/*`（见 File Structure）
 
-- [ ] **Step 1: 给 binderctl 增加 Evidence Pack 依赖**
+- [x] **Step 1: 给 binderctl 增加 Evidence Pack 依赖**
 
 将以下依赖追加到 `bin/binderctl/Cargo.toml` 的 `[dependencies]`：
 
@@ -55,7 +55,7 @@ opentelemetry-proto = { version = "0.5", features = ["gen-tonic", "trace", "metr
 prost = "0.12"
 ```
 
-- [ ] **Step 2: 运行编译，确认依赖解析通过**
+- [x] **Step 2: 运行编译，确认依赖解析通过**
 
 Run:
 
@@ -65,7 +65,7 @@ cargo build -p binderctl
 
 Expected: `Finished dev [unoptimized + debuginfo] target(s) in ...`（无依赖冲突）。
 
-- [ ] **Step 3: 创建 evidence 模块骨架**
+- [x] **Step 3: 创建 evidence 模块骨架**
 
 新增 `bin/binderctl/src/evidence/mod.rs`：
 
@@ -113,7 +113,7 @@ pub fn verify_evidence_pack(path: &Path) -> anyhow::Result<()> {
 - Create: `bin/binderctl/src/evidence/manifest.rs`
 - Test: `bin/binderctl/tests/evidence_pack.rs`（先写 manifest 子测试）
 
-- [ ] **Step 1: 写 manifest 单测（先失败）**
+- [x] **Step 1: 写 manifest 单测（先失败）**
 
 在 `bin/binderctl/tests/evidence_pack.rs` 增加一个只测 manifest 的用例（先假定 API 存在）：
 
@@ -159,7 +159,7 @@ cargo test -p binderctl --test evidence_pack manifest_signature_detects_tamper -
 
 Expected: FAIL（因为 `binderctl::evidence::*` 还未实现完整）。
 
-- [ ] **Step 2: 实现 manifest 数据结构与 canonical JSON**
+- [x] **Step 2: 实现 manifest 数据结构与 canonical JSON**
 
 新增 `bin/binderctl/src/evidence/manifest.rs`：
 
@@ -232,7 +232,7 @@ impl Manifest {
 }
 ```
 
-- [ ] **Step 3: 补齐签名模块的最小实现以让测试通过（见 Task 3）**
+- [x] **Step 3: 补齐签名模块的最小实现以让测试通过（见 Task 3）**
 
 ---
 
@@ -242,7 +242,7 @@ impl Manifest {
 - Create: `bin/binderctl/src/evidence/signing.rs`
 - Test: `bin/binderctl/tests/evidence_pack.rs`
 
-- [ ] **Step 1: 实现 SigningKeypair（支持测试生成 + keychain/env 获取）**
+- [x] **Step 1: 实现 SigningKeypair（支持测试生成 + keychain/env 获取）**
 
 新增 `bin/binderctl/src/evidence/signing.rs`：
 
@@ -337,7 +337,7 @@ impl Keypair {
 }
 ```
 
-- [ ] **Step 2: 运行 manifest 单测，确保通过**
+- [x] **Step 2: 运行 manifest 单测，确保通过**
 
 Run:
 
@@ -356,11 +356,11 @@ Expected: PASS。
 - Modify (optional): `crates/binder-core/src/audit/logger.rs` + `crates/binder-rpc/src/lib.rs` + `bin/binderd/src/main.rs`
 - Test: `bin/binderctl/tests/evidence_pack.rs`
 
-- [ ] **Step 1: 决定“时间窗过滤”实现策略**
+- [x] **Step 1: 决定“时间窗过滤”实现策略**
 
 策略固定为：`binderctl` 调用 RPC `export_audit_logs()` 获取最多 10k records（现状），然后本地按 `record.timestamp` 过滤到 `[since, until)`。
 
-- [ ] **Step 2: 实现审计落盘**
+- [x] **Step 2: 实现审计落盘**
 
 新增 `bin/binderctl/src/evidence/audit.rs`：
 
@@ -415,7 +415,7 @@ pub fn write_chain_summary(dir: &Path, records: &[AuditRecord]) -> anyhow::Resul
 }
 ```
 
-- [ ] **Step 3: 增加一个“写入后能被 hashchain 校验”的测试**
+- [x] **Step 3: 增加一个“写入后能被 hashchain 校验”的测试**
 
 在 `bin/binderctl/tests/evidence_pack.rs` 新增（使用临时目录 + 构造两条合法链记录）：
 
@@ -460,7 +460,7 @@ fn make_record(audit_id: &str, previous_hash: Option<&str>) -> AuditRecord {
 - Create: `bin/binderctl/src/evidence/metrics.rs`
 - Test: `bin/binderctl/tests/evidence_pack.rs`
 
-- [ ] **Step 1: 写一个 metrics 生成测试（先失败）**
+- [x] **Step 1: 写一个 metrics 生成测试（先失败）**
 
 ```rust
 #[test]
@@ -471,7 +471,7 @@ fn metrics_snapshot_contains_core_counters() {
 }
 ```
 
-- [ ] **Step 2: 实现 Prometheus snapshot 输出**
+- [x] **Step 2: 实现 Prometheus snapshot 输出**
 
 新增 `bin/binderctl/src/evidence/metrics.rs`：
 
@@ -507,7 +507,7 @@ fn escape_label_value(v: &str) -> String {
 }
 ```
 
-- [ ] **Step 3: 写盘到 `metrics/prometheus-snapshot.txt`（在 Task 8 的 pack 组装里调用）**
+- [x] **Step 3: 写盘到 `metrics/prometheus-snapshot.txt`（在 Task 8 的 pack 组装里调用）**
 
 ---
 
@@ -517,7 +517,7 @@ fn escape_label_value(v: &str) -> String {
 - Create: `bin/binderctl/src/evidence/traces.rs`
 - Test: `bin/binderctl/tests/evidence_pack.rs`
 
-- [ ] **Step 1: 写一个 traces 文件生成测试（先失败）**
+- [x] **Step 1: 写一个 traces 文件生成测试（先失败）**
 
 ```rust
 #[test]
@@ -531,7 +531,7 @@ fn traces_export_writes_otlp_proto() {
 }
 ```
 
-- [ ] **Step 2: 实现最小 OTLP Trace 导出**
+- [x] **Step 2: 实现最小 OTLP Trace 导出**
 
 新增 `bin/binderctl/src/evidence/traces.rs`：
 
@@ -622,7 +622,7 @@ fn span_id_8(seed: &str) -> Vec<u8> {
 }
 ```
 
-- [ ] **Step 3: 运行 traces 单测**
+- [x] **Step 3: 运行 traces 单测**
 
 Run:
 
@@ -640,7 +640,7 @@ Expected: PASS。
 - Create: `bin/binderctl/src/evidence/pack.rs`
 - Create: `bin/binderctl/src/evidence/pack.rs`（会调用 audit/metrics/traces/manifest）
 
-- [ ] **Step 1: 定义 pack 的临时根目录结构**
+- [x] **Step 1: 定义 pack 的临时根目录结构**
 
 固定目录结构（对应 PRD）：
 
@@ -660,18 +660,18 @@ Expected: PASS。
   README.md
 ```
 
-- [ ] **Step 2: 实现 policy snapshot（capability registry）**
+- [x] **Step 2: 实现 policy snapshot（capability registry）**
 
 在 pack 组装阶段通过 RPC `list_capabilities` + `get_capability` 拉取并写成 JSON（按 capability id 排序，字段完整）。
 
-- [ ] **Step 3: 生成 benchmark 与 README.md（确定性内容）**
+- [x] **Step 3: 生成 benchmark 与 README.md（确定性内容）**
 
 生成内容固定为“说明文件”（不依赖外部数据源），但必须可校验（hash 进 manifest）：
 - `metrics/slo-report.md`：列出 PRD 中 SLO 表，作为“此包的解释”
 - `benchmark/*`：写入“本包不含 benchmark 原始运行结果；如需请在 reports/ 路径另行归档”的明确文案
 - `README.md`：写入 PRD 的 RMF/EU 映射表（静态）
 
-- [ ] **Step 4: 收集文件 hash 树并生成 manifest**
+- [x] **Step 4: 收集文件 hash 树并生成 manifest**
 
 对 `<tmp>/evidence/**`（除 `manifest.json` 本身）逐文件计算：
 - `sha256`：hex
@@ -686,13 +686,13 @@ Expected: PASS。
 - Create: `bin/binderctl/src/evidence/pack.rs`
 - Modify: `bin/binderctl/src/evidence/audit.rs`（写 seal）
 
-- [ ] **Step 1: 生成 audit daily seal**
+- [x] **Step 1: 生成 audit daily seal**
 
 语义：对“本次导出时间窗内最后一条记录的 `hash`（hex string）”做 Ed25519 签名，输出到：
 
 `audit/seal-<YYYY-MM-DD>.sig`（内容为 base64(signature bytes) + `\n`）。
 
-- [ ] **Step 2: 生成并签名 manifest**
+- [x] **Step 2: 生成并签名 manifest**
 
 用 `signing::load_or_create_keypair()`：
 - keychain 成功 → `key_id` 形如 `keychain:binder-audit-ed25519`
@@ -700,7 +700,7 @@ Expected: PASS。
 
 写 `manifest.json`（`serde_json::to_vec_pretty`）。
 
-- [ ] **Step 3: tar + zstd 输出**
+- [x] **Step 3: tar + zstd 输出**
 
 实现 `build_pack(out_tar_zst, opts, rpc_url)`：
 - 创建临时目录
@@ -716,7 +716,7 @@ Expected: PASS。
 - Modify: [binderctl main.rs](file:///Users/hyx/workspace/android-binder-agent/bin/binderctl/src/main.rs)
 - Create: `bin/binderctl/src/evidence/verify.rs`
 
-- [ ] **Step 1: 增加 Clap 子命令**
+- [x] **Step 1: 增加 Clap 子命令**
 
 新增命令形态（与 PRD 对齐）：
 
@@ -731,11 +731,11 @@ binderctl evidence pack \
 binderctl evidence verify --input evidence-2026-04.tar.zst
 ```
 
-- [ ] **Step 2: pack 子命令调用 build_evidence_pack**
+- [x] **Step 2: pack 子命令调用 build_evidence_pack**
 
 RPC URL 沿用 binderctl 现有 `--url` 默认值逻辑。
 
-- [ ] **Step 3: verify 子命令实现离线校验**
+- [x] **Step 3: verify 子命令实现离线校验**
 
 `verify_pack(path)` 要做：
 1) 解压 zstd → 解 tar 到临时目录
@@ -751,7 +751,7 @@ RPC URL 沿用 binderctl 现有 `--url` 默认值逻辑。
 **Files:**
 - Create/Modify: `bin/binderctl/tests/evidence_pack.rs`
 
-- [ ] **Step 1: 增加“端到端生成并 verify 成功”的测试**
+- [x] **Step 1: 增加“端到端生成并 verify 成功”的测试**
 
 测试策略：不依赖真实 binderd，使用本地构造 records + 直接调用 pack builder 的“离线入口”（pack builder 支持传入 records 的测试专用函数）。
 
@@ -769,7 +769,7 @@ pub(crate) fn build_pack_from_records_for_tests(
 2) build_pack_from_records_for_tests 输出 tar.zst
 3) verify_pack 返回 Ok
 
-- [ ] **Step 2: 增加“篡改后 verify 失败”的测试**
+- [x] **Step 2: 增加“篡改后 verify 失败”的测试**
 
 篡改策略：
 1) 解包到临时目录
@@ -778,7 +778,7 @@ pub(crate) fn build_pack_from_records_for_tests(
 4) 重新打包（tar.zst）
 5) verify_pack 必须返回 Err（或 Ok(false)），错误包含 `sha256_mismatch`
 
-- [ ] **Step 3: 跑 binderctl 全量测试**
+- [x] **Step 3: 跑 binderctl 全量测试**
 
 Run:
 
@@ -794,7 +794,7 @@ Expected: PASS。
 
 **Files:** none
 
-- [ ] **Step 1: 格式化检查**
+- [x] **Step 1: 格式化检查**
 
 Run:
 
@@ -802,7 +802,7 @@ Run:
 cargo fmt --all -- --check
 ```
 
-- [ ] **Step 2: diff whitespace 检查**
+- [x] **Step 2: diff whitespace 检查**
 
 Run:
 
@@ -810,7 +810,7 @@ Run:
 git diff --check
 ```
 
-- [ ] **Step 3: 定向 build + test**
+- [x] **Step 3: 定向 build + test**
 
 Run:
 
