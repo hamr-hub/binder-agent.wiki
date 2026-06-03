@@ -1,0 +1,46 @@
+{
+  "mission_id": "phantom-condition-order-1780474467293",
+  "submitted_at": 1780474469214,
+  "submitted_at_human": "2026-06-03T08:14:29Z",
+  "terminal_state": "escalated",
+  "state_history": [
+    "escalated",
+    "escalated"
+  ],
+  "submit_result": {
+    "mission_id": "phantom-condition-order-1780474467293",
+    "status": {
+      "completed_steps": 0,
+      "current_step_index": 0,
+      "message": null,
+      "mission_id": "phantom-condition-order-1780474467293",
+      "ooda_trace": [],
+      "state": "escalated",
+      "total_steps": 4
+    }
+  },
+  "final_status": {
+    "completed_steps": 0,
+    "current_step_index": 0,
+    "message": null,
+    "mission_id": "phantom-condition-order-1780474467293",
+    "ooda_trace": [],
+    "state": "escalated",
+    "total_steps": 4
+  },
+  "expectations": [
+    [
+      "mission_id returned",
+      true
+    ],
+    [
+      "terminal state is one of ('escalated', 'confirmation_required') (got: escalated)",
+      true
+    ],
+    [
+      "pre-trade review steps recorded (>=2 step rows persisted)",
+      true
+    ]
+  ],
+  "all_passed": true
+}

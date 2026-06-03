@@ -1,0 +1,41 @@
+{
+  "mission_id": "chatgpt-stock-1780474457606",
+  "device_id": "R5CR70SRPSD",
+  "submitted_at": 1780474459579,
+  "terminal_state": "escalated",
+  "state_history": [
+    "escalated",
+    "escalated"
+  ],
+  "submit_result": {
+    "mission_id": "chatgpt-stock-1780474457606",
+    "status": {
+      "completed_steps": 0,
+      "current_step_index": 0,
+      "message": null,
+      "mission_id": "chatgpt-stock-1780474457606",
+      "ooda_trace": [],
+      "state": "escalated",
+      "total_steps": 7
+    }
+  },
+  "expectations": [
+    [
+      "mission_id returned",
+      true
+    ],
+    [
+      "7 steps planned (got total_steps=7)",
+      true
+    ],
+    [
+      "terminal state is one of ('escalated', 'confirmation_required') (got: escalated)",
+      true
+    ],
+    [
+      "state history non-empty (≥1 transition)",
+      true
+    ]
+  ],
+  "all_passed": true
+}
