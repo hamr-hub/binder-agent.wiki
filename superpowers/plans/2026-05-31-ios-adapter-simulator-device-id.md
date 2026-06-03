@@ -26,7 +26,7 @@
 **Files:**
 - Modify: `crates/binder-host-ios/src/lib.rs`
 
-- [ ] **Step 1: 写一个会失败的单测（precheck）**
+- [x] **Step 1: 写一个会失败的单测（precheck）**
 
 在 `crates/binder-host-ios/src/lib.rs` 末尾新增 `#[cfg(test)] mod tests`，添加如下测试骨架：
 
@@ -67,7 +67,7 @@ async fn simulator_missing_device_id_precheck_fails_for_launch_and_shortcut() {
 }
 ```
 
-- [ ] **Step 2: 运行单测确认失败**
+- [x] **Step 2: 运行单测确认失败**
 
 Run:
 
@@ -77,7 +77,7 @@ cargo test -p binder-host-ios --locked simulator_missing_device_id_precheck_fail
 
 Expected: FAIL（当前实现会对 simulator 允许 device_id 缺失）
 
-- [ ] **Step 3: 修改 `precheck()` 实现使测试通过**
+- [x] **Step 3: 修改 `precheck()` 实现使测试通过**
 
 在 `precheck()` 对 `ios.app.launch` 与 `ios.shortcut.run` 的分支中加入 simulator 逻辑，与 physical 对齐：
 
@@ -87,7 +87,7 @@ Expected: FAIL（当前实现会对 simulator 允许 device_id 缺失）
   - `"BINDER_IOS_DEVICE_ID is required for simulator launch"`
   - `"BINDER_IOS_DEVICE_ID is required for simulator Shortcut execution"`
 
-- [ ] **Step 4: 运行单测确认通过**
+- [x] **Step 4: 运行单测确认通过**
 
 Run:
 
@@ -97,7 +97,7 @@ cargo test -p binder-host-ios --locked simulator_missing_device_id_precheck_fail
 
 Expected: PASS
 
-- [ ] **Step 5: 本地提交（可选，需要人工确认）**
+- [x] **Step 5: 本地提交（可选，需要人工确认）**
 
 ```bash
 git add crates/binder-host-ios/src/lib.rs
@@ -111,7 +111,7 @@ git commit -m "fix(ios): require device id for simulator precheck"
 **Files:**
 - Modify: `crates/binder-host-ios/src/lib.rs`
 
-- [ ] **Step 1: 添加会失败的单测（execute 报错路径）**
+- [x] **Step 1: 添加会失败的单测（execute 报错路径）**
 
 目标：当 simulator 且 device_id 缺失时，`execute()` 应该返回 `AdapterError::PreconditionFailed`，而不是继续下发到 `xcrun`。
 
@@ -141,7 +141,7 @@ async fn simulator_missing_device_id_execute_fails_fast() {
 }
 ```
 
-- [ ] **Step 2: 运行单测确认失败**
+- [x] **Step 2: 运行单测确认失败**
 
 Run:
 
@@ -151,7 +151,7 @@ cargo test -p binder-host-ios --locked simulator_missing_device_id_execute_fails
 
 Expected: FAIL（当前 execute 只调用 precheck，不会根据 precheck.ok 终止）
 
-- [ ] **Step 3: 在 `execute()` 中对 precheck.ok 做强制 gate**
+- [x] **Step 3: 在 `execute()` 中对 precheck.ok 做强制 gate**
 
 在 `ios.app.launch` / `ios.shortcut.run` 的 execute 分支中，将：
 
@@ -170,7 +170,7 @@ if !precheck.ok {
 }
 ```
 
-- [ ] **Step 4: 移除 `launch_args()` / `shortcut_args()` 的 `"booted"` 默认值**
+- [x] **Step 4: 移除 `launch_args()` / `shortcut_args()` 的 `"booted"` 默认值**
 
 将：
 - `self.device_id.clone().unwrap_or_else(|| "booted".into())`
@@ -189,7 +189,7 @@ fn simulator_device_id(&self) -> Result<&str, AdapterError> {
 
 并在 `launch_args` / `shortcut_args` 的 simulator 分支使用 `self.simulator_device_id()?`。
 
-- [ ] **Step 5: 运行单测确认通过**
+- [x] **Step 5: 运行单测确认通过**
 
 Run:
 
@@ -199,7 +199,7 @@ cargo test -p binder-host-ios --locked simulator_missing_device_id_execute_fails
 
 Expected: PASS
 
-- [ ] **Step 6: 运行 crate 全量测试**
+- [x] **Step 6: 运行 crate 全量测试**
 
 Run:
 
@@ -209,7 +209,7 @@ cargo test -p binder-host-ios --locked
 
 Expected: PASS
 
-- [ ] **Step 7: 本地提交（可选，需要人工确认）**
+- [x] **Step 7: 本地提交（可选，需要人工确认）**
 
 ```bash
 git add crates/binder-host-ios/src/lib.rs
@@ -223,7 +223,7 @@ git commit -m "fix(ios): remove implicit booted device default"
 **Files:**
 - Modify: `config/ipad-m5.example.toml`
 
-- [ ] **Step 1: 修改样例文案**
+- [x] **Step 1: 修改样例文案**
 
 将：
 
@@ -240,7 +240,7 @@ device_id = "00000000-0000000000000000"
 device_id = "00000000-0000000000000000"
 ```
 
-- [ ] **Step 2: 运行格式检查与基础测试**
+- [x] **Step 2: 运行格式检查与基础测试**
 
 Run:
 
@@ -251,7 +251,7 @@ cargo test -p binder-host-ios --locked
 
 Expected: PASS
 
-- [ ] **Step 3: 本地提交（可选，需要人工确认）**
+- [x] **Step 3: 本地提交（可选，需要人工确认）**
 
 ```bash
 git add config/ipad-m5.example.toml
