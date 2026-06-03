@@ -98,6 +98,8 @@ gate enforces this in `main.yml`). Adds:
   `latest_checkpoint`, and rehash marker state
 - `audit_chain_full_verify` — paged full `HashChain::verify_chain`
   walk; this is not capped to the recent tail
+- `audit_checkpoint_verify` — checkpoint coverage and Ed25519 signature
+  verification; `not_due` is acceptable before the first checkpoint interval
 - `diagnosed_at` — wall-clock timestamp
 
 ```bash
@@ -125,6 +127,16 @@ $ binderctl diagnose
     "record_count": 142,
     "latest_id": 142,
     "page_size": 1000
+  },
+  "audit_checkpoint_verify": {
+    "ok": true,
+    "status": "verified",
+    "checkpoint_count": 1,
+    "signed_count": 1,
+    "unsigned_count": 0,
+    "latest_up_to_id": 100,
+    "checkpoint_every": 100,
+    "signing_key_configured": true
   },
   ...
 }
@@ -262,8 +274,8 @@ in `health --verbose`; non-zero means the system healed itself.
 
 ```bash
 $ binderctl audit verify
-🛡️ Verifying audit hash chain...
-✅ Audit chain is INTACT. Checked 142 records.
+🛡️ Verifying audit hash chain and checkpoints...
+✅ Audit integrity is INTACT. Checked 142 records.
 ```
 
 If verify fails: **do not delete the DB**. The chain drift is
@@ -273,6 +285,11 @@ startup, the `recover_orphaned_missions`-equivalent for audit
 (`rehash_audit_chain_if_needed` in `binder_core::audit::rehash`)
 walks every record, recomputes the canonical JSON hash, and
 rewrites the row. The chain links stay intact.
+
+If `checkpoint_ok=false` but `hash_chain_ok=true`, treat it as an
+evidence anchoring failure: confirm `BINDER_AUDIT_SIGNING_KEY` is set,
+check whether the failure is an unsigned checkpoint in strict mode, and
+export the DB before rotating keys.
 
 ### 5.2 Retention check (EU AI Act Art. 26(6))
 

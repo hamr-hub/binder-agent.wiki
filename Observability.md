@@ -2,7 +2,7 @@
 
 > Version: v1.3 · 2026-06-03 · 与 Tech-Solution v3.1 §7、PRD v3.1 §5.1 对齐
 >
-> 参考：OpenTelemetry Semantic Conventions 1.41.1、OpenTelemetry Rust 0.32、EU AI Act Regulation 2024/1689 Article 26、OWASP GenAI Security Project 2025/2026 materials。
+> 参考：OpenTelemetry Semantic Conventions 1.41.1、OpenTelemetry Rust 0.32、EU AI Act Regulation 2024/1689 Article 12 / Article 26、NIST SP 800-92 Rev.1 draft、OWASP GenAI Security Project 2025/2026 materials。
 
 ---
 
@@ -180,7 +180,7 @@ cargo run -p binderd
 - 已实现：OTLP/gRPC trace export，resource 包含 `service.name=binderd`、`service.version`、`deployment.environment.name`。
 - 已实现：shutdown 时 flush tracer provider，降低尾部 span 丢失风险。
 - 已实现：默认关闭的 Prometheus `/metrics` server，设置 `BINDER_METRICS_ADDR` 后只暴露低基数运行健康指标。
-- 已实现：`audit verify` / `diagnose` 分页全量验真 audit hash chain，并在 `diagnose.audit_summary` 输出 chain head 与 checkpoint 摘要。
+- 已实现：`audit verify` / `diagnose` 分页全量验真 audit hash chain，并验证 Ed25519 checkpoint；`diagnose.audit_summary` 输出 chain head 与 checkpoint 摘要。
 - 未实现：OTLP metrics/logs exporter、intent 级在线 counter/histogram；Evidence Pack 仍可生成离线 metrics/traces 快照。
 
 ---
@@ -207,6 +207,7 @@ cargo run -p binderd
 | OBS-5 | 证据包可离线验真 | Evidence Pack 包含 OTLP trace protobuf 和 metrics snapshot，manifest hash 校验失败会拒绝 | `cargo test -p binderctl --test evidence_pack --locked` |
 | OBS-6 | Prometheus 默认本地 opt-in | 未设置 `BINDER_METRICS_ADDR` 不监听；设置后 `/metrics` 输出 `HELP`/`TYPE` 和低基数样本 | `cargo test -p binderd --locked prometheus` + `curl http://127.0.0.1:9091/metrics` |
 | OBS-7 | Audit 全链验真 | `binderctl audit verify` / `diagnose` 分页遍历完整 hash chain，不只验证最近尾部；`diagnose.audit_summary` 包含 latest/checkpoint 字段 | `cargo test -p binderd audit_db_summary_reports_chain_head_and_checkpoint_metadata --locked` + `cargo test -p binder-core --locked list_since_pages_through_audit_log` |
+| OBS-8 | Checkpoint 验签进入 readiness | `binderctl audit verify` / `diagnose` 返回 `checkpoint_ok`；未到 checkpoint 间隔不降级，已生成但 unsigned 且 strict 的 checkpoint 必须失败 | `cargo test -p binderd audit_checkpoint_verify_summary --locked` + `cargo test -p binder-core --locked test_checkpoint_unsigned_rejected_in_strict_mode` |
 
 ---
 

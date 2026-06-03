@@ -45,9 +45,10 @@ curl -fsS http://127.0.0.1:5010 -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","method":"health","id":1}'
 ```
 
-The `health` RPC returns `{status, version, capabilities}`. Deep checks
-(DB, adapter registry) live behind `list_adapters` and `data.inventory` until
-HTTP `/healthz` ships in Phase 2.
+The `health` RPC returns `{status, ready, version, uptime_secs, report}`.
+For audit integrity and SQLite page health, run `binderctl diagnose`; it adds
+`audit_db_quick_check`, paged `audit_chain_full_verify`, and
+`audit_checkpoint_verify`.
 
 ## 3. Latency degradation
 
@@ -65,9 +66,11 @@ The hash-chain is a hard guarantee: if the chain breaks, every
 
 - **Disk full.** `df -h /var/lib/binder` → extend volume; rotate WAL files
   (`sqlite3 audit.db 'PRAGMA wal_checkpoint(TRUNCATE)'`).
-- **Hash chain broken.** Run `binderd verify_audit_logs` (RPC); if false,
-  export with `export_audit_logs` for the security team. Re-initializing
-  the chain is irreversible.
+- **Hash chain or checkpoint broken.** Run `binderctl audit verify`. The
+  response separates `hash_chain_ok` and `checkpoint_ok`; either false means
+  the audit evidence is not production-trustworthy. Export with
+  `binderctl audit export` for the security team. Re-initializing the chain is
+  irreversible.
 
 ## 5. Adapter disconnect
 
@@ -113,9 +116,9 @@ land in `docs/CI-CD.md` once OTel is in place):
 - **Reload capabilities.** Capabilities are picked up on restart. To hot-
   reload, send `SIGTERM` and let the new config land before the next start.
   Phase 1 will add an SIGHUP-triggered hot reload.
-- **Rotate audit key.** Bump `BINDER_AUDIT_SIGNING_KEY`; on next start, the
-  key rotation is recorded as a `key_rotation` row in `audit_checkpoints`.
-  Old chains remain verifiable with the old key.
+- **Rotate audit key.** Bump `BINDER_AUDIT_SIGNING_KEY` for new checkpoints
+  and retain the old public key with the incident record. Existing checkpoint
+  signatures remain tied to the key that produced them.
 - **Database backup.** `sqlite3 audit.db ".backup /var/backups/audit-$(date +%F).db"`.
   The `.backup` command respects WAL and is safe to run while binderd is
   serving traffic.

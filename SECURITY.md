@@ -34,12 +34,12 @@ audit log.
 | RPC transport | `127.0.0.1:5010` TCP by default; `unix:///run/binderd.sock` with SO_PEERCRED allowlist is opt-in via `BINDER_RPC_TRANSPORT=unix` | Phase 1b (P0) |
 | RPC payload | jsonrpsee `set_request_timeout=30s`, `set_max_request_body_size=4 MiB` | Phase 3b (Done) |
 | LLM HTTP | reqwest `timeout=30s`, `connect_timeout=10s`, no auto-redirect | Phase 3b (Done) |
-| Intent validation | `jsonschema::validator_for` against capability input schema | Phase 1c (planned) |
+| Intent validation | `jsonschema::validator_for` against capability input schema | Done |
 | Policy | `PolicyEngine` allowlist + risk levels R0..R4, prompt-injection detection | Existing |
-| Replay protection | `seen_intent_nonce` table with TTL (5 min default) | Phase 1d (planned) |
-| Audit chain | SHA-256 hash chain, Ed25519 checkpoint signatures | Phase 1e (planned) |
+| Replay protection | `seen_intent_nonce` table with TTL (5 min default) | Done |
+| Audit chain | SHA-256 hash chain, paged full-chain verification, Ed25519 checkpoint signatures | Done |
 | Audit storage | SQLite WAL + NORMAL sync, busy_timeout 5s | Phase 2b (Done) |
-| Audit append-only | File ACL + external Ed25519 anchor | Phase 1e (planned) |
+| Audit append-only | SQLite append path, hash-chain verification, checkpoint signatures, evidence-pack manifest signing | Done |
 | Release artifacts | cosign keyless signing (OIDC), CycloneDX SBOM, GitHub Release | Phase 4 (Done) |
 | Dependency vetting | `cargo-deny` (licenses + bans), `cargo-audit` (RUSTSEC), Dependabot | Phase 4 (Done) |
 | Code scanning | GitHub CodeQL (security-and-quality queries) | Phase 4 (Done) |
@@ -56,7 +56,7 @@ audit log.
 | Prompt injection causing destructive intent | Schema validation, policy allowlist, prompt-injection detector in `PolicyEngine` |
 | Replay of a previously authorized intent | `seen_intent_nonce` table, fresh-only, TTL'd |
 | Local process calling binderd RPC as root | Unix socket SO_PEERCRED allowlist (`BINDER_RPC_ALLOWED_UIDS`) — opt-in |
-| Tampering with `audit.db` | SHA-256 hash chain + Ed25519 checkpoint signatures; export via `export_audit_logs` |
+| Tampering with `audit.db` | `binderctl audit verify` performs paged full-chain verification plus checkpoint signature verification; export via `export_audit_logs` |
 | Compromise of OpenAI credentials | Process env, not in config files; rotate via `OPENAI_API_KEY` env |
 | Compromise of an LLM-extracted intent | Schema + policy + capability allowlist; **LLM never gets a shell** |
 | DoS via huge RPC payload | `set_max_request_body_size=4 MiB`, per-method timeout |
