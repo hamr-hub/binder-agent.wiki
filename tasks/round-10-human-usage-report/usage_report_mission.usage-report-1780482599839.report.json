@@ -1,0 +1,26 @@
+{
+  "mission_id": "usage-report-1780482599839",
+  "device_id": "R5CR70SRPSD",
+  "terminal_state": "escalated",
+  "total_steps": 8,
+  "ground_truth_passed": 5,
+  "expectations": [
+    [
+      "mission_id returned",
+      true
+    ],
+    [
+      "8 steps planned (got total_steps=8)",
+      true
+    ],
+    [
+      "terminal state is one of ('escalated', 'confirmation_required') (got: escalated)",
+      true
+    ],
+    [
+      "all real-device R0/tap tests passed (5)",
+      true
+    ]
+  ],
+  "all_passed": true
+}
