@@ -1,0 +1,378 @@
+# AI Intent Binder · Production Operations Runbook
+
+> Audience: on-call SRE, security & compliance reviewer, deploy operator.
+> Date of last refresh: 2026-06-03.
+> Companion docs: `PRD.md`, `prd/PRD-Compliance.md`, `prd/PRD-Security.md`,
+> `prd/PRD-Observability-Audit.md`, `prd/RESEARCH-INSIGHTS-2026.md`.
+
+This runbook is the **single document** a 2026-08-02 deployment
+operator needs on day one. It cross-references the PRD for design
+intent and focuses on the **commands, signals, and remediations** a
+human uses during a real incident or compliance review.
+
+---
+
+## 0. TL;DR for a brand-new operator
+
+| Question | Answer |
+| :--- | :--- |
+| What is the daemon? | `binderd`, a JSON-RPC server on `127.0.0.1:5010` that exposes the Binder Runtime (Intent → Capability → Adapter → Audit) |
+| How do I check health? | `binderctl health --verbose` or `binderctl diagnose` (returns non-zero on degraded — suitable for k8s readinessProbe) |
+| Where is the audit log? | `BINDER_AUDIT_DB` env var, default `audit.db` in cwd. Hash-linked, Ed25519-signed checkpoints. |
+| What is the EU AI Act deadline? | **2 August 2026** for Art. 50 (transparency) and Art. 26 (deployer obligations). Binder is ready. |
+| What do I do on a stale-connection error? | Nothing. The reactive reconnect in `call_with_reconnect` handles it; the proactive keep-alive probe in R5 prevents it. |
+| What do I do on a Mission stuck in `executing`? | Restart binderd. The startup `recover_orphaned_missions` transitions it to `Interrupted` automatically. |
+
+---
+
+## 1. EU AI Act 2026-08-02 compliance posture
+
+The official EU AI Act 2024/1689 timeline confirms **2 August 2026**
+as the date the remainder of the Act applies (Art. 50, Art. 26,
+Art. 12, etc.), except Art. 6(1). Binder's posture is:
+
+| Article | Requirement | Binder posture | Verification |
+| :--- | :--- | :--- | :--- |
+| **Art. 50(1)** | Disclose AI identity to natural persons at first interaction | `binderctl` prints an EU AI Act banner to **stderr** before every interactive command | `binderctl chat "hi"` — banner appears first |
+| **Art. 50(5)** | Disclosure at "the latest at the time of the first interaction" | Banner precedes all other output | `binderctl --no-transparency` opt-out emits `cli_article50_suppressed=1` audit trail |
+| **Art. 26(5)** | Deployers monitor the operation; on risk, suspend use | Mission drain on SIGTERM; circuit breaker per adapter; health/diagnose RPCs report degraded | `binderctl diagnose` |
+| **Art. 26(6)** | Logs kept "at least six months" | Append-only hash chain, never deleted. `binderctl audit retention-check` enforces the floor (default 180 days) | `binderctl audit retention-check` |
+| **Art. 12** | Automatic logging of events over the lifecycle | `audit_log` table with full record + hash chain + Ed25519 checkpoints every N records (default 100) | `binderctl audit verify` |
+| **Art. 26(11)** | Inform natural persons when AI "makes decisions" | Same Art. 50 banner path | (same as Art. 50) |
+| **Art. 4** | AI Literacy (effective 2025-02-02) | `skills/` directory + `docs/PRD.md` and this runbook | `docs/` |
+
+The CI gate `.github/workflows/main.yml::diagnose-gate` enforces
+the health/diagnose signal on every push to `main`.
+
+---
+
+## 2. Health & diagnostics
+
+### 2.1 `binderctl health` — cheap probe (livenessProbe)
+
+Use this in `livenessProbe` (kubelet, systemd watchdog, Nagios, Datadog).
+Runs O(1) against the audit DB; never walks the hash chain.
+
+```bash
+$ binderctl health
+✅ binderd is ok (77 capabilities, 2 adapters, uptime 42s)
+```
+
+```bash
+$ binderctl health --verbose
+✅ Health Status:
+{
+  "adapters": ["android", "browser"],
+  "adapter_probes": {
+    "android": {
+      "last_check_age_secs": 4,
+      "last_error": null,
+      "last_ok": true,
+      "probe_failure_count": 0,
+      "probe_rebuild_count": 0,
+      "probe_success_count": 13
+    }
+  },
+  "audit": {
+    "audit_db_path": ".runtime/audit.db",
+    "chain_ok": true,
+    "db_ok": true,
+    "record_count": 0,
+    "rehash_at": "2026-06-02T...",
+    "rehash_state": "skipped_already"
+  },
+  "capabilities": 77,
+  "started_at": "2026-06-02T...",
+  "status": "ok",
+  "uptime_secs": 42,
+  "version": "0.1.0"
+}
+```
+
+| Field | Meaning | When to escalate |
+| :--- | :--- | :--- |
+| `status: "degraded"` | Audit DB / chain / probe problem | Run `binderctl diagnose` |
+| `adapter_probes.<name>.last_ok: false` | Last probe failed | See §4 |
+| `adapter_probes.<name>.probe_rebuild_count > 0` | Client was rebuilt; healthy but the metric is observable | Informational |
+| `audit.chain_ok: false` | Hash mismatch | See §5 |
+| `audit.rehash_state: "ran"` | First open of pre-v3 DB; rehash fired | Informational |
+
+### 2.2 `binderctl diagnose` — deep probe (readinessProbe)
+
+Use this in `readinessProbe`. Exits **non-zero on degraded** (CI
+gate enforces this in `main.yml`). Adds:
+
+- `audit_db_quick_check` — `PRAGMA quick_check` on the audit DB
+- `audit_chain_full_verify` — full `HashChain::verify_chain` walk
+- `diagnosed_at` — wall-clock timestamp
+
+```bash
+$ binderctl diagnose
+🩺 Running binderd diagnose (sqlite quick_check + full chain verify)...
+✅ Diagnose Result:
+{
+  "status": "ok",
+  "audit_db_quick_check": { "ok": true, "message": "ok" },
+  "audit_chain_full_verify": { "ok": true, "record_count": 142 },
+  ...
+}
+```
+
+### 2.3 k8s probe example
+
+```yaml
+livenessProbe:
+  exec:
+    command: ["binderctl", "health"]
+  initialDelaySeconds: 5
+  periodSeconds: 10
+readinessProbe:
+  exec:
+    command: ["binderctl", "diagnose"]
+  initialDelaySeconds: 10
+  periodSeconds: 30
+  failureThreshold: 3
+```
+
+---
+
+## 3. Mission lifecycle and recovery
+
+### 3.1 Mission states
+
+| State | Meaning | resumable |
+| :--- | :--- | :--- |
+| `received`, `planned`, `policy_checked`, `observing`, `deciding` | Initial planning phases | true |
+| `step_executing`, `step_verifying`, `reflecting` | Active step in flight | true |
+| `completed` | Success | false |
+| `failed` | Step / capability errored | false |
+| `cancelled` | Operator cancelled | false |
+| `paused` | Operator paused | true |
+| **`interrupted`** | **Auto-set on binderd restart or shutdown; was in-flight when binderd was killed** | **false** |
+| `escalated` | Routed to a human | true |
+| **`archived`** | **Operator-archived; data preserved (EU AI Act Art. 12) but hidden from `mission list` by default** | **false** |
+
+### 3.2 Recovery on startup
+
+Every `binderd` startup runs `recover_orphaned_missions`:
+
+```text
+warn: recovered orphaned Missions on startup —
+      run `binderctl mission list` to inspect
+      missions_interrupted=1 steps_failed=3
+```
+
+To inspect:
+
+```bash
+$ binderctl mission list
+# Look for missions with status = "interrupted"
+```
+
+To resume an interrupted mission, the operator must:
+
+1. Read the mission's `error_code` (the reason it was interrupted)
+2. Decide whether to retry (`mission_resume`) or archive
+3. `mission_resume <id>` is a no-op on `interrupted` missions
+   (it expects `resumable = true`); the operator should either
+   re-issue the plan or mark the mission as a known loss
+
+### 3.3 Drain on shutdown
+
+When binderd receives `SIGTERM` (or `SIGINT` for Ctrl-C), the
+graceful shutdown path:
+
+1. Stops accepting new RPC requests (`handle.stop()`)
+2. Calls `drain_missions_for_shutdown` — transitions in-flight
+   missions to `interrupted` with reason
+   `"binderd graceful shutdown"`
+3. Waits up to 30s for in-flight requests to complete
+4. Exits
+
+The drain is non-destructive: mission rows and steps are preserved
+in the SQLite DB.
+
+---
+
+## 4. Stale jsonrpsee connection recovery (R2 + R5)
+
+**Symptom**: `Adapter error: Internal error: client error (Connect)`
+or `Empty reply from server` on calls to `:5011` even though
+`netstat` confirms the host adapter is listening.
+
+**Cause**: A `HttpClient` constructed at binderd startup may hold a
+TCP connection that the host adapter, kernel, or upstream firewall
+silently closes after long idle periods. The next call reuses the
+dead socket.
+
+**Recovery (built-in, two layers)**:
+
+1. **Reactive** (R2): `RpcAdapterClient::call_with_reconnect`
+   automatically rebuilds the client and retries the call once on
+   any transport-level error. The user sees no failure if the
+   rebuild succeeds.
+2. **Proactive** (R5): `RpcAdapterClient::spawn_keep_alive_probe`
+   pings the adapter every `BINDER_ADAPTER_PROBE_INTERVAL_MS`
+   (default 30s). On a transport error, the probe silently rebuilds
+   the client so the next user call hits a healthy connection.
+
+**Operator action**: nothing. Monitor `adapter_probes.<name>.probe_rebuild_count`
+in `health --verbose`; non-zero means the system healed itself.
+
+**Knobs** (override only if you have evidence the default is wrong):
+
+| Env var | Default | Meaning |
+| :--- | :--- | :--- |
+| `BINDER_ADAPTER_PROBE_INTERVAL_MS` | `30000` (min 1000) | Probe interval |
+| `BINDER_ADAPTER_PROBE_ENABLED` | `true` | Set `0` / `false` to disable |
+| `BINDER_ADAPTER_RECONNECT_MAX` | `1` (min 1) | Reactive retries per call |
+| `BINDER_ADAPTER_BREAKER_THRESHOLD` | `5` | Consecutive failures to open circuit |
+| `BINDER_ADAPTER_BREAKER_OPEN_MS` | `30000` | Circuit open duration |
+
+---
+
+## 5. Audit hash chain and retention
+
+### 5.1 Verifying the chain
+
+```bash
+$ binderctl audit verify
+🛡️ Verifying audit hash chain...
+✅ Audit chain is INTACT. Checked 142 records.
+```
+
+If verify fails: **do not delete the DB**. The chain drift is
+usually a schema-migration issue (R3 — pre-v3 records after the
+`trace_id` / `span_id` / `parent_span_id` migration). On the next
+startup, the `recover_orphaned_missions`-equivalent for audit
+(`rehash_audit_chain_if_needed` in `binder_core::audit::rehash`)
+walks every record, recomputes the canonical JSON hash, and
+rewrites the row. The chain links stay intact.
+
+### 5.2 Retention check (EU AI Act Art. 26(6))
+
+```bash
+$ binderctl audit retention-check
+🗄️  Checking audit retention (floor: 180 days = Art. 26(6))...
+✅ Retention OK: oldest record is 412 days old (2025-04-16T...);
+   floor 180 days satisfied.
+```
+
+Non-zero exit if the floor is not met. Suitable for a daily CI
+job. The chain is append-only by design (Ed25519 checkpoints every
+N records), so the retention window always grows.
+
+### 5.3 Evidence pack export
+
+```bash
+$ binderctl audit export --output reports/evidence-pack-2026-06-03.json
+📦 Exporting Evidence Pack...
+✅ Exported to reports/evidence-pack-2026-06-03.json
+```
+
+The exported JSON includes a `fingerprint` (the last record's
+`hash`) and every record. Suitable for EU AI Act Art. 26 evidence
+submission.
+
+---
+
+## 6. Common failure modes and remediations
+
+| Symptom | Likely cause | First action |
+| :--- | :--- | :--- |
+| `binderctl health` returns `status: "degraded"` with `audit.chain_ok: false` | Hash drift (rare; usually post-migration) | Restart binderd to trigger `rehash_audit_chain_if_needed`; re-check |
+| `diagnose` shows `audit_db_quick_check` failing | SQLite corruption | Stop binderd, restore from backup, restart |
+| `adapter_probes.android.last_ok: false` for >5 min | Android host adapter is wedged or `:5011` blocked | `systemctl restart binder-host-android` (or equivalent) |
+| `adapter_probes.android.probe_rebuild_count` growing rapidly | Adapter restart loop | Check host adapter logs; this is the system healing itself |
+| `binderctl mission list` shows `interrupted` missions | binderd restart or shutdown | See §3.2 — operator decision required |
+| EU AI Act banner not visible | CI / scripted context used `--no-transparency` | Audit trail `cli_article50_suppressed=1` is logged instead |
+| `OpenSSL / rustls` errors in logs | Old system openssl | `rustls` is bundled; check the system clock (TLS chain validation) |
+
+### Diagnostic command quick-reference
+
+| Goal | Command |
+| :--- | :--- |
+| Liveness | `binderctl health` |
+| Readiness | `binderctl diagnose` |
+| Audit chain | `binderctl audit verify` |
+| Retention | `binderctl audit retention-check` |
+| Recent audit | `binderctl audit list --limit 50` |
+| Mission list (active) | `binderctl mission list` |
+| Mission list (include archived) | `binderctl mission list --include-archived` |
+| Mission archive | `binderctl mission archive <id>` |
+| Adapter status | `binderctl adapter status` |
+| EU AI Act banner on | `binderctl chat "..."` (default) |
+| Banner off (CI) | `binderctl --no-transparency chat "..."` |
+
+---
+
+## 7. KPIs and SLIs (suggested)
+
+These are **not** emitted by binderd today. They are the metrics
+you'd want to surface in a Prometheus / Datadog dashboard:
+
+| SLI | Source | Target |
+| :--- | :--- | :--- |
+| `audit_chain_verified_ok` | `binderctl audit verify` | = 1 |
+| `audit_retention_days` | `binderctl audit retention-check` | ≥ 180 |
+| `adapter_probe_last_ok` | `binderctl health --verbose` | = 1 for every adapter |
+| `adapter_probe_rebuild_rate` | `health --verbose` | < 1 / hour |
+| `mission_interrupted_count` | `binderctl mission list` | = 0 (or operator-acknowledged) |
+| `daemon_uptime` | `health --verbose` `uptime_secs` | any |
+
+A future OTel exporter wiring (currently `tracing-subscriber`
+only writes to stderr) would replace these shell calls with a
+native OTLP push to a collector.
+
+---
+
+## 8. Environment variables reference
+
+| Var | Default | Purpose |
+| :--- | :--- | :--- |
+| `BINDER_AUDIT_DB` | `audit.db` in cwd | Path to the audit SQLite DB |
+| `BINDER_RPC_URL` | `http://127.0.0.1:5010` | `binderctl`'s JSON-RPC endpoint |
+| `BINDER_RPC_MAX_BODY_BYTES` | `10485760` | JSON-RPC request body cap |
+| `BINDER_ADAPTER_BREAKER_THRESHOLD` | `5` | Circuit breaker threshold |
+| `BINDER_ADAPTER_BREAKER_OPEN_MS` | `30000` | Circuit breaker open duration |
+| `BINDER_ADAPTER_RECONNECT_MAX` | `1` | Reactive retries per call |
+| `BINDER_ADAPTER_PROBE_INTERVAL_MS` | `30000` | Proactive probe interval |
+| `BINDER_ADAPTER_PROBE_ENABLED` | `true` | Probe master switch |
+| `BINDER_AUDIT_CHECKPOINT_EVERY` | `1000` | Ed25519 checkpoint frequency |
+| `BINDER_AUDIT_SIGNING_KEY` | (unset) | 64-hex-char Ed25519 secret |
+| `BINDER_LLM_BASE_URL` | `https://api.openai.com/v1` | LLM provider base |
+| `BINDER_LLM_MODEL` | `gpt-4o` | LLM model id |
+| `OPENAI_API_KEY` | (unset) | LLM provider key |
+| `RUST_LOG` | `info` (subscriber default) | `tracing-subscriber` filter |
+
+---
+
+## 9. Where to find more
+
+- **Design intent**: `docs/PRD.md` (main), `docs/prd/PRD-*.md` (sub-PRDs)
+- **Research 2026 sources**: `docs/prd/RESEARCH-INSIGHTS-2026.md`
+- **Compliance specifics**: `docs/prd/PRD-Compliance.md`
+- **Security model**: `docs/prd/PRD-Security.md`
+- **Observability details**: `docs/prd/PRD-Observability-Audit.md`
+- **Threat model**: `docs/Threat-Model.md`
+- **CI/CD pipelines**: `.github/workflows/{pr,main,security,release}.yml`
+- **Release notes**: `CHANGELOG.md`
+- **Audit chain migration (R3)**: `crates/binder-core/src/audit/rehash.rs`
+- **Mission recovery (R6)**: `crates/binder-core/src/execution/mission/recovery.rs`
+- **Adapter probe (R5)**: `crates/binder-core/src/execution/adapter_client.rs`
+
+---
+
+## 10. On-call escalation
+
+| Severity | Trigger | Page |
+| :--- | :--- | :--- |
+| **SEV-1** | `diagnose` returns `status: "degraded"` for >15 min on the production binderd instance, OR `audit_db_quick_check.ok: false` | On-call SRE, security review |
+| **SEV-2** | `adapter_probes.*.last_ok: false` for >15 min, OR `probe_rebuild_count` growing by >10/min | On-call SRE |
+| **SEV-3** | `mission_interrupted_count > 0` (operator action required) | Mission owner team |
+| **SEV-4** | `audit_retention_days < 180` | Compliance review |
+
+Binder itself never pages. All SEV definitions above are
+**operator-driven**; the production system surfaces the signal
+(`health --verbose`, `diagnose`, `mission list`) and the operator
+decides the page.
