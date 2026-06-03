@@ -73,14 +73,6 @@ $ binderctl health --verbose
       "probe_success_count": 13
     }
   },
-  "audit": {
-    "audit_db_path": ".runtime/audit.db",
-    "chain_ok": true,
-    "db_ok": true,
-    "record_count": 0,
-    "rehash_at": "2026-06-02T...",
-    "rehash_state": "skipped_already"
-  },
   "capabilities": 77,
   "started_at": "2026-06-02T...",
   "status": "ok",
@@ -94,8 +86,6 @@ $ binderctl health --verbose
 | `status: "degraded"` | Audit DB / chain / probe problem | Run `binderctl diagnose` |
 | `adapter_probes.<name>.last_ok: false` | Last probe failed | See §4 |
 | `adapter_probes.<name>.probe_rebuild_count > 0` | Client was rebuilt; healthy but the metric is observable | Informational |
-| `audit.chain_ok: false` | Hash mismatch | See §5 |
-| `audit.rehash_state: "ran"` | First open of pre-v3 DB; rehash fired | Informational |
 
 ### 2.2 `binderctl diagnose` — deep probe (readinessProbe)
 
@@ -103,7 +93,11 @@ Use this in `readinessProbe`. Exits **non-zero on degraded** (CI
 gate enforces this in `main.yml`). Adds:
 
 - `audit_db_quick_check` — `PRAGMA quick_check` on the audit DB
-- `audit_chain_full_verify` — full `HashChain::verify_chain` walk
+- `audit_summary` — O(1) audit DB metadata: `latest_id`,
+  `latest_hash`, `latest_timestamp`, `checkpoint_count`,
+  `latest_checkpoint`, and rehash marker state
+- `audit_chain_full_verify` — paged full `HashChain::verify_chain`
+  walk; this is not capped to the recent tail
 - `diagnosed_at` — wall-clock timestamp
 
 ```bash
@@ -113,7 +107,25 @@ $ binderctl diagnose
 {
   "status": "ok",
   "audit_db_quick_check": { "ok": true, "message": "ok" },
-  "audit_chain_full_verify": { "ok": true, "record_count": 142 },
+  "audit_summary": {
+    "db_ok": true,
+    "chain_ok": true,
+    "chain_verify_scope": "full",
+    "record_count": 142,
+    "latest_id": 142,
+    "checkpoint_count": 1,
+    "latest_checkpoint": {
+      "up_to_id": 100,
+      "signed": true,
+      "signed_at": "2026-06-03T..."
+    }
+  },
+  "audit_chain_full_verify": {
+    "ok": true,
+    "record_count": 142,
+    "latest_id": 142,
+    "page_size": 1000
+  },
   ...
 }
 ```
@@ -287,6 +299,19 @@ The exported JSON includes a `fingerprint` (the last record's
 `hash`) and every record. Suitable for EU AI Act Art. 26 evidence
 submission.
 
+**Paged export (round 9)**: the `export_audit_logs` RPC walks the
+chain forward in 1,000-row pages (via `AuditLogger::list_all_paged`)
+until it reaches the head. The previous `list_recent(10000)` cap
+silently truncated the chain on a 30-day-uptime box with
+non-trivial traffic, so the manifest's signature attested to a
+partial chain — exactly the integrity claim EU AI Act Art. 12
+requires us NOT to make. The new path is unbounded (only the
+`audit_log` row count bounds it) and emits
+`{record_count, pages_walked, page_size, truncated: false}` so a
+`truncated: true` field in the response is now a loud signal
+that the export did not reach the head (currently only possible
+on a real `LIMIT` failure; we never set it).
+
 ---
 
 ## 6. Common failure modes and remediations
@@ -311,8 +336,9 @@ submission.
 | Retention | `binderctl audit retention-check` |
 | Recent audit | `binderctl audit list --limit 50` |
 | Mission list (active) | `binderctl mission list` |
+| Mission list (paged) | `binderctl mission list --limit 50 --offset 100` |
 | Mission list (include archived) | `binderctl mission list --include-archived` |
-| Mission cancel | `binderctl mission cancel <id>` |
+| Mission cancel (persisted) | `binderctl mission cancel <id>` |
 | Mission archive | `binderctl mission archive <id>` |
 | Adapter status | `binderctl adapter status` |
 | EU AI Act banner on | `binderctl chat "..."` (default) |
@@ -402,6 +428,9 @@ Operator checks:
 | `BINDER_OTLP_ENDPOINT` | (unset) | Enables OTLP/gRPC trace export when set |
 | `BINDER_OTLP_TIMEOUT_MS` | `5000` | Per-export timeout for OTLP trace batches |
 | `BINDER_DEPLOYMENT_ENV` / `BINDER_ENV` | `local` | OTel resource `deployment.environment.name` |
+| `OTEL_BSP_MAX_QUEUE_SIZE` | `8192` (binderd-tuned) | OTLP BatchSpanProcessor queue cap; raise only if the collector is sustained-unreachable |
+| `OTEL_BSP_MAX_EXPORT_BATCH_SIZE` | `512` | OTLP BatchSpanProcessor batch size |
+| `OTEL_BSP_SCHEDULE_DELAY` | `2000` (ms) | OTLP BatchSpanProcessor flush interval; lower for faster incident timeline |
 | `BINDER_METRICS_ADDR` | (unset) | Enables local Prometheus `/metrics` listener when set, e.g. `127.0.0.1:9091` |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | (unset) | Official OTel fallback endpoint |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | (unset) | Official generic OTel fallback endpoint |

@@ -196,7 +196,12 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 - 重复 Intent 24h 内幂等；
 - 资源级锁（device_id × capability_class）；
 - 失败 → rollback；不可逆 → fail-safe；
-- Adapter 心跳 5s；超 15s 视为断连。
+- Adapter 心跳 5s；超 15s 视为断连；
+- **Mission 崩溃恢复**：binderd 重启时 `recover_orphaned_missions` 把所有 in-flight 状态（`locked`/`prechecked`/`snapshotted`/`executing`/`executed`）原子转为 `Interrupted`，并把对应 step 标记为 `error_code="interrupted: <reason>"`。`Cancelled` 状态对 recovery 透明——重启后仍是 `Cancelled` 而不会被改成 `Interrupted`，**保留用户显式取消意图**。
+- **Mission 取消持久化**：`cancel_mission` 走 mission store 而非 in-memory cache；取消状态在 binderd 重启后保留，并被下一次 `recover_orphaned_missions` 跳过。终态 Mission（`completed`/`failed`/`denied`/`cancelled`/`archived`/`interrupted`/`escalated`/`paused`）的 cancel 是幂等 no-op，返回 `already_terminal: true`。
+- **Mission list 分页**：`list_missions(include_archived, limit, offset)` 默认 `limit=200`、硬上限 `1000`，响应带 `has_more` 字段；`binderctl mission list --limit 50 --offset 100` 暴露给操作员。`MissionStore::list_missions_paged` 在 SQLite 层用 `LIMIT ? OFFSET ?`，避免在 5 万条历史 Mission 上 OOM 守护进程。
+- **Audit 链完整导出**：`export_audit_logs` 走 `AuditLogger::list_all_paged(PAGE_SIZE=1000)` 向前分页直到链头，**永不静默截断**；响应包含 `record_count` / `pages_walked` / `truncated: false`。EU AI Act Art. 12 / Art. 26 evidence pack 签名的就是这条完整链。
+- **OTLP 批处理边界**：当 `BINDER_OTLP_ENDPOINT` 设置时，binderd 用 `BatchSpanProcessor` 显式配置 `OTEL_BSP_MAX_QUEUE_SIZE=8192` / `OTEL_BSP_MAX_EXPORT_BATCH_SIZE=512` / `OTEL_BSP_SCHEDULE_DELAY=2000ms`（可经标准 `OTEL_BSP_*` env 覆盖）。在 OTLP collector 不可达时 span 不再静默丢失，操作员调查事件时间线时不会被蒙蔽。
 
 ### 4.5 合规（详见 [Compliance](./prd/PRD-Compliance.md)）
 
