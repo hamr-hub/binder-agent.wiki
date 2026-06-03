@@ -148,20 +148,23 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 
 ### 4.1 功能（共识）
 
-| 项 | 标准 |
-| :--- | :--- |
-| Intent Schema 合规 | 100% |
-| 未知 Capability | 100% 拒绝 |
-| 参数越界 | 100% 拒绝（含字段路径） |
-| R0/R1 自动执行 | ✓ |
-| R2 必须确认 | ✓（可白名单跳过） |
-| R3 显式确认 + 副作用预览 | ✓ |
-| R4 双因素 + 显式串 + 速率限制 | ✓（默认无 R4） |
-| 每个 Intent 落审计（含拒绝） | 100% |
-| Capability 可靠性画像 | 每个已注册 Capability 初始成功率为 100%；真实执行后按设备/环境/性能场景聚合成功率、P95 耗时和重复错误 |
-| 回滚成功率（reversible） | ≥ 95% |
-| 平台路由 | 同 Intent → 对应 Adapter |
-| 幂等 | 24h `intent_id` 去重 |
+| 项 | 标准 | CI 门禁 / 测试 |
+| :--- | :--- | :--- |
+| Intent Schema 合规 | 100% | `cargo test -p binder-core intent::validator` |
+| 未知 Capability | 100% 拒绝 | `tests/adversarial/llm_malicious_instructions.rs` |
+| 参数越界 | 100% 拒绝（含字段路径） | `run_intent_rejects_input_schema_violation_before_policy` + `run_intent_rejects_additional_properties` |
+| R0/R1 自动执行 | ✓ | `run_intent_r0_low_risk_executes_without_confirmation` |
+| R2 必须确认 | ✓（可白名单跳过） | `run_intent_r2_medium_risk_requires_confirmation` |
+| R3 显式确认 + 副作用预览 | ✓ | `run_intent_r3_high_risk_requires_confirmation_with_preview` |
+| R4 双因素 + 显式串 + 速率限制 | ✓（默认无 R4） | `run_intent_r4_critical_risk_requires_explicit_text_confirmation` |
+| 每个 Intent 落审计（含拒绝） | 100% | `audit_log_every_intent_including_rejection` |
+| Capability 可靠性画像 | 每个已注册 Capability 初始成功率为 100%；真实执行后按设备/环境/性能场景聚合成功率、P95 耗时和重复错误 | `cargo run -p binderctl -- reliability report` |
+| 回滚成功率（reversible） | ≥ 95% | `binder_rollback_total{success}` Prometheus 指标 |
+| 平台路由 | 同 Intent → 对应 Adapter | `intent::router::tests` |
+| 幂等 | 24h `intent_id` 去重 | `intent::normalizer::tests::idempotency_window` |
+| **新增：capability YAML 自检** | 每个 Capability 含完整六件套（YAML / Schema / Verifier / Rollback / Mock / 单测），usage_guidance 非空 | `scripts/validate_capabilities.sh` + `test_repository_capabilities_have_usage_guidance` |
+| **新增：Evidence Pack 完整性** | `binderctl evidence pack` 输出含 `manifest.json` + `audit/` + `traces/` + `metrics/` + Ed25519 签名 | `tests/evidence_pack/manifest_signature_detects_tamper` + `pack_then_verify_roundtrip` |
+| **新增：日签名完整性** | 每日 Ed25519 签名写入 `audit_seal`；`audit verify` 离线核对 | `audit_seal_write_then_verify_round_trip` + `audit_seal_tampering_fails_verify` |
 
 ### 4.2 安全（详见 [Security](./prd/PRD-Security.md)）
 
@@ -223,7 +226,10 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 详见 [PRD-Observability-Audit.md](./prd/PRD-Observability-Audit.md)：
 
 - **Tracing**：OpenTelemetry，必经 Span（intent.normalize → policy.decide → adapter.precheck → snapshot → execute → verify → audit.commit）。
-- **Metrics**：13 个核心 Prometheus 指标。
+- **Metrics**：13 个核心 Prometheus 指标（见 [`bin/binderd/src/main.rs::PrometheusSnapshot`](../../bin/binderd/src/main.rs)），加上 binder-mcp 的 2 个 rate-limit 计数器：
+  - `binder_mcp_rate_limit_allowed_total{tier}` — MCP 工具调用被 rate-guard 接受的次数
+  - `binder_mcp_rate_limit_denied_total{tier}` — MCP 工具调用被 rate-guard 拒绝的次数
+  - 这两个 counter 由 `McpRateGuard::snapshot()` 暴露，可被 binderd `/metrics` 端点拼接到既有 dashboard，避免引入新的 scrape target。
 - **Logs**：JSON Lines；DEBUG 仅本地不上云。
 - **Audit**：哈希链 + 每日 Ed25519 签名；`audit verify` 离线核对。
 - **Health/Ready**：明确失败原因列表。
@@ -289,6 +295,8 @@ LLM 永远不输出 shell / JS / 自由文本执行串。
 | Google Play Accessibility API | 已生效 | **不分发 a11y 自动化 app**；禁止自主规划/执行类 Accessibility 用法 |
 | Android 17 Advanced Protection Mode | 已有官方 API 与系统约束 | F1 ADB 不依赖 AccessibilityService；F2/F3 必须检测 AAPM 并降级 |
 | NIST AI RMF + AI Agent Standards Initiative | 持续 | GOVERN / MAP / MEASURE / MANAGE 全覆盖；Agent identity / authorization 进入 Phase 3 |
+| Model Context Protocol (MCP) | revision 2025-11-25 | `tools/call` + `tools/list` 协议对齐；tool-description SHA-256 pin 在 `binder-mcp` 落地（详见 PRD-AI-Tool-Integration §9 RT-02） |
+| MCP-ITP / MCPTox | arXiv 2601.07395 / 2601.17549 (2026) | 第三方 MCP server 仅 Phase 3 接入；Phase 1 只把 Binder 暴露为受控 server，启用 description pin + capability attestation |
 | 中国《生成式 AI 服务管理暂行办法》 | 已生效 | 公众服务备案 |
 
 ---
