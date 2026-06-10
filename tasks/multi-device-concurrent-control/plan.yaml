@@ -1,0 +1,60 @@
+meta:
+  task_id: multi-device-concurrent-control
+  title: 多设备同时自动化操控执行计划
+  status: in_progress
+  updated_by: claude
+  date: 2026-06-10
+
+tasks:
+  - id: T1
+    title: MultiDeviceCoordinator 骨架
+    status: done
+    files:
+      - crates/binder-core/src/execution/multi_device.rs
+    acceptance:
+      - register / unregister / list_devices / devices_for_platform API 落地
+      - dispatch / dispatch_fanout / dispatch_all_for_platform API 落地
+      - DeviceKey、DeviceOutcome、DispatchReport 数据结构就位
+
+  - id: T2
+    title: 并发安全与隔离单元测试
+    status: done
+    files:
+      - crates/binder-core/src/execution/multi_device.rs (tests module)
+    acceptance:
+      - 9 个形状测试覆盖：注册/列表/未注册/串行/并发/部分失败/顺序稳定/平台过滤/反注册
+      - cargo test -p binder-core 全套 ≥ 322 通过
+      - clippy 零警告
+
+  - id: T3
+    title: 集成测试 e2e 冒烟
+    status: done
+    files:
+      - crates/binder-core/tests/multi_device_e2e.rs
+    acceptance:
+      - e2e_fleet_dispatch_runs_in_parallel_and_aggregates 通过
+      - e2e_unknown_device_propagates_precondition_failed 通过
+      - 测试用公共 API 路径（不依赖私有符号）
+
+  - id: T4
+    title: 设计与验收文档
+    status: done
+    files:
+      - docs/tasks/multi-device-concurrent-control/PRD.md
+      - docs/tasks/multi-device-concurrent-control/TECH-SOLUTION.md
+      - docs/tasks/multi-device-concurrent-control/plan.yaml
+      - docs/tasks/multi-device-concurrent-control/ACCEPTANCE-REPORT.md
+    acceptance:
+      - PRD 描述目标、范围、验收标准
+      - Tech Solution 解释 Semaphore vs Mutex、spawn vs join_all、顺序稳定性
+
+  - id: T5
+    title: 接入 binderd 主进程（后续 round）
+    status: pending
+    files:
+      - bin/binderd/src/main.rs
+      - crates/binder-core/src/cloud_edge.rs
+    acceptance:
+      - run_mission 支持 multi_device_targets
+      - session.send_directive 支持 fan-out
+      - list_adapters 返回 device 列表（保持向后兼容）
