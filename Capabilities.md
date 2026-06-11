@@ -145,3 +145,44 @@ rate_limit:                              # 选填
 ❌ **不要**让 `input_schema` 接受 `additionalProperties: true`。
 ❌ **不要**在 `parameters` 出现 `command` / `script` / `eval` 字段（架构禁止 LLM 输出代码）。
 ❌ **不要**在 risk_level 上"假装低风险"（绕过 Policy）。
+
+---
+
+##8. Driver Author工具（WS-1.6）
+
+Capability描述 *做什么*；Driver描述 *谁来跟哪些 host说话*。一个 Driver 对应一个 `driver_id`（如 `acme.scanner`），可以被 `DriverRegistry`（WS-1.3）按需加载。
+
+### `cargo binder driver new`
+
+```bash
+cargo binder driver new <driver_id> [OPTIONS]
+```
+
+一行命令脚手架出一个最小可发布的 driver crate，落地在 `<output>/<crate_name>/` 下。生成7 个文件：
+
+| 文件 |作用 |
+|---|---|
+| `Cargo.toml` |依赖 `binder-driver-sdk`（默认 `../binder-driver-sdk`） |
+| `driver.yaml` |1:1镜像 `DriverManifest` schema（含 `entrypoint.transport`） |
+| `src/lib.rs` | `<StructName>Driver` 实现 `DriverHandle`8 方法 stub |
+| `tests/mock.rs` |7 个 smoke test（id / version / enum / health / shutdown / manifest load） |
+| `README.md` | driver author 三步上手（build →接线 → 发布到 Driver Marketplace） |
+| `driver-skill.json` | driver pack manifest stub（WS-3.2才会定型） |
+| `.github/workflows/ci.yml` | GitHub Actions CI（`cargo build` + `cargo test`） |
+
+### Transport 选项
+
+`--transport` 三选一：
+
+- `out_of_process`（默认）—派生进程 + JSON-RPC over HTTP；`driver.yaml`包含 `entrypoint.binary`
+- `in_process` —进程内 `Arc<dyn HostAdapter>`工厂；无 `binary`字段
+- `wasm` — `wasmtime`沙箱；无 `binary`字段（feature-gated）
+
+### `cargo binder driver pack`（WS-3.2 占位）
+
+打包成 driver pack 发布到 Driver Marketplace ——复用 `binder-core::skill::pack_skill` 的形状，目前未实现。
+
+###已知不在 WS-1.6范围
+
+- `cargo binder driver install|publish`（WS-3.2 实现）
+- `WasmDriverLoader`真实实例化（feature-gated stub阶段）

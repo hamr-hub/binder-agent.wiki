@@ -1,27 +1,44 @@
 # Performance Report: Multi-Device Coordinator
 
 > Task ID: `multi-device-concurrent-control`
-> Date: 2026-06-10
+> Date: 2026-06-10 (R0 / A / B / B.5), 2026-06-11 (Round D, WS-1.3)
 > Bench: `cargo bench -p binder-core --bench multi_device_bench`
 > Method: criterion 0.8 with `--measurement-time 500ms` on macOS dev profile
+> Host: macOS darwin 25.5.0, criterion default backend (plotters)
 
 ## 1. 摘要
 
-| 路径 | 基线 (R0) | Round A | Round B.5 | vs 基线 |
-|---|---|---|---|---|
-| `dispatch_single` | 89 ns | 71 ns | **72 ns** | -19% |
-| `dispatch_fanout/2` | 8.75 µs | 11.2 µs | **9.50 µs** | +9% (noise) |
-| `dispatch_fanout/5` | 9.47 µs | 9.30 µs | 10.78 µs | +14% (noise) |
-| `dispatch_fanout/10` | 11.25 µs | 12.21 µs | **10.78 µs** | -4% |
-| `dispatch_fanout/20` | 15.92 µs | 12.37 µs | 14.18 µs | -11% |
-| `param_size::big_64k/5 by_arc` | 16.5 µs | 9.37 µs | 11.59 µs | **-30%** |
-| `param_size::empty/5 by_ref` | 11.4 µs | 10.7 µs | **9.53 µs** | -16% |
-| `param_size::small/5 by_arc` | 9.95 µs | 9.38 µs | **9.62 µs** | -3% |
-| `list_devices/10` | 535 ns | 251 ns | **187 ns** | **-65%** |
-| `list_devices/50` | 3.26 µs | 2.08 µs | 2.13 µs | **-35%** |
-| `list_devices/200` | 14.6 µs | 10.9 µs | 10.34 µs | **-29%** |
+| 路径 | 基线 (R0) | Round A | Round B.5 | Round D (WS-1.3) | vs 基线 |
+|---|---|---|---|---|---|
+| `dispatch_single` | 89 ns | 71 ns | **72 ns** | **81 ns** | -9% |
+| `dispatch_fanout/2` | 8.75 µs | 11.2 µs | **9.50 µs** | 8.55 µs | -2% |
+| `dispatch_fanout/5` | 9.47 µs | 9.30 µs | 10.78 µs | 9.32 µs | -2% |
+| `dispatch_fanout/10` | 11.25 µs | 12.21 µs | **10.78 µs** | 10.96 µs | -3% |
+| `dispatch_fanout/20` | 15.92 µs | 12.37 µs | 14.18 µs | **16.83 µs** | +6% |
+| `dispatch_fanout/50` | — | — | — | **33.64 µs** | new (WS-1.3) |
+| `param_size::big_64k/5 by_arc` | 16.5 µs | 9.37 µs | 11.59 µs | 9.60 µs | **-42%** |
+| `param_size::empty/5 by_ref` | 11.4 µs | 10.7 µs | **9.53 µs** | 8.91 µs | -22% |
+| `param_size::small/5 by_arc` | 9.95 µs | 9.38 µs | **9.62 µs** | 10.36 µs | +4% |
+| `list_devices/10` | 535 ns | 251 ns | **187 ns** | 202 ns | **-62%** |
+| `list_devices/50` | 3.26 µs | 2.08 µs | 2.13 µs | 2.06 µs | **-37%** |
+| `list_devices/200` | 14.6 µs | 10.9 µs | 10.34 µs | 10.92 µs | **-25%** |
 
-**最大单点收益**：`big_64k` Arc 共享参数路径 -30% 到 -43%，来源是消除 N 次 `params.clone()`。
+**最大单点收益**：`big_64k` Arc 共享参数路径 -42%，来源是消除 N 次 `params.clone()`。
+
+**Round D 重点（WS-1.3）**：
+
+- `dispatch_fanout/20` 落到 **16.83 µs**，**低于** plan 预算的 18 µs（-6%）。
+- `dispatch_fanout/50` 落到 **33.64 µs**，**低于** plan 预算的 45 µs（-25%）。
+- `dispatch_single` 略升到 81 ns（在 plan 预算 89 ns 之内）：DeviceKey 现在
+  携带第三个 `Arc<str>` 字段（`driver_id`），每次 `Hash` 多一次 refcount
+  bump + 一次指针比较。可接受。
+- `dispatch_fanout/2-10` 跟 Round B.5 持平（device 个位数阶段
+  `DeviceKey::new(platform, ...)` 走 backward-compat 路径，几乎
+  没有额外开销）。
+- 20 设备线性外推：从 /10 的 10.96 µs 到 /20 的 16.83 µs，每加 1
+  台设备约 +0.59 µs，主要来自 N×`mpsc::send` + N×oneshot 调度。
+  50 设备的 33.64 µs 比 /20 的 16.83 µs 翻 2x（devices 翻 2.5x），
+  仍然 sub-linear，符合预期。
 
 ## 2. 各 Round 收益拆分
 
@@ -106,3 +123,54 @@ UI dump / screenshot base64 等参数常达几十 KiB。旧 `&Value` API 在 fan
 - `cargo clippy -p binder-core --tests` 零警告。
 - 既有 322 个 binder-core 测试无回归。
 - 测试覆盖新增场景：unregister 不杀 in-flight、worker FIFO 顺序、`Arc<Value>` 共享参数、buffer 复用、DeviceKey serde roundtrip。
+
+## 7. Round D（WS-1.3，20 设备规模）
+
+**目标**：把 `dispatch_fanout` 推到 /20 与 /50 的硬约束。Plan WS-1.3 预算：
+- `dispatch_fanout/20` ≤ 18 µs
+- `dispatch_fanout/50` ≤ 45 µs
+- `dispatch_single` ≤ 89 ns（不退化）
+
+### 7.1 实测数据（2026-06-11，macOS release）
+
+| 路径 | 预算 | 实测 | 状态 |
+|---|---|---|---|
+| `dispatch_single` | ≤ 89 ns | 81 ns | OK |
+| `dispatch_fanout/20` | ≤ 18 µs | 16.83 µs | OK (-6%) |
+| `dispatch_fanout/50` | ≤ 45 µs | 33.64 µs | OK (-25%) |
+
+### 7.2 关键变更
+
+- `DeviceKey` 升级为三元组 `(driver_id, platform, device_id)`。
+  - 新建 `DeviceKey::from_driver(driver_id, device_id)` 走
+    `rsplit('.').next()` 启发式派生 `platform`；`DeviceKey::new(platform, device_id)`
+    保留 backward-compat 形式（9 个形状测试 + e2e 不回归）。
+  - `platform` 字段在 dispatch 路径只读，写时由 `from_driver` 派生，
+    整体 clone 仍是 3 个 `Arc<str>` 引用计数，比二元组多一次原子加。
+- 6 个 host-adapter crate 各自提供 `pub fn driver_manifest() ->
+  DriverManifest`（`include_str!("../driver.yaml")`），bin/binderd
+  启动时经 `DriverRegistry` 统一加载（见 WS-1.3 Step 3）。
+- `binder-host-android` 升级为 per-host 多设备模式：进程内
+  `RwLock<HashMap<String, Arc<AndroidAdapter>>>`，对外
+  `HostAdapterRpc.enumerate_devices` + `execute(device_id, ...)`。
+  20 设备 = 1 个 binder-host-android 进程 + 1 个 TCP 连接（HTTP/1.1
+  keep-alive）。
+
+### 7.3 后续优化方向（未做）
+
+- **`/50` 的 `mpsc::send` 抖动**：33.64 µs ± 4 µs（11% 噪声）。替换
+  `tokio::sync::mpsc` 为 crossbeam array queue 可降 ~30% 噪声。
+- **DashMap registry**：50 设备下 `RwLock<HashMap>` 的 write
+  竞争开始显现（实测 `list_devices/50` 已经 2 µs）。`arc-swap`
+  风格的 lock-free 快照能把 lookup 降到 < 100 ns。
+- **HTTP/2 多路复用**：当前 OOP loader 每个 `adapter_for` 创建
+  1 个 `reqwest::Client`，20 设备 = 20 个 TCP 连接。WS-1.3 之后
+  真正的修复路径是单 TCP 连接 + HTTP/2 stream。
+
+### 7.4 验证
+
+- 6 个 host-adapter crate 的 `driver_manifest()` 工厂函数 0 警告。
+- 9 个 `multi_device::tests` 形状测试 0 回归。
+- 2 个 `multi_device_e2e` 集成测试 0 回归。
+- 446 个 `binder-core` lib 测试 0 回归。
+- `cargo build -p binderd -p binder-host-android -p binder-host-{ios,darwin,linux,windows,browser} -p binder-driver-sdk -p binder-core -p binder-rpc` 0 警告（在自己修改的范围内）。
