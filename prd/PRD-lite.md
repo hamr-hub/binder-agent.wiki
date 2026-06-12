@@ -343,7 +343,8 @@ docker-compose up -d
 | UDP 媒体转发器（Rust） | `crates/binder-media-udp/` | ✅ 完成；11 单元测试过；wire 协议 + HMAC 验证 + session table |
 | Kotlin 设备端 APK 骨架 | `android/device-farm-app/` | ✅ 完整工程（Build.gradle.kts + Manifest + 5 Kotlin 类 + 7 单元测试）；需 SDK 34 + Gradle 构建 |
 | docker-compose 增量 | `docker-compose.yml` | ✅ 新增 `emqx` + `media-forwarder` 两个服务 |
-| 真机端到端验证报告 | `docs/Real-Device-Validation-2026-06-11.md` | ✅ 41ms 中位数延迟、5/5 `ok: true`、policy 拦截验证 |
+| 真机端到端验证报告（首次） | `docs/Real-Device-Validation-2026-06-11.md` | ✅ 41ms 中位数延迟、5/5 `ok: true`、policy 拦截验证 |
+| 真机端到端验证报告（重测） | `docs/Real-Device-Validation-2026-06-12.md` | ✅ 4/5 warm ok、binderd 服务端 0–211ms、200ms 长 swipe 被 policy 正确拦截；修 3 个回归（u16→u32、build_intent_shape 断言、doc test） |
 
 ### 10.2 仍在差距（Reality Note 已在 §3.3 / §4.1 标注）
 
